@@ -260,3 +260,13 @@ Además de `npm run typecheck && npm run lint && npm test`:
 - No inventes campos, endpoints, selectores ni reglas que no estén en los
   documentos fuente. Ante contradicción entre un pedido y estos documentos,
   avisa en vez de improvisar.
+
+## Delegación entre agentes y costo
+
+La sesión principal orquesta y no codifica tareas extensas por sí misma. El modelo de cada agente está fijado en el campo `model` de su archivo en `.claude/agents/` (esa es la fuente de verdad): **Opus** para planificar y revisar, donde el razonamiento decide el resultado; **Sonnet** para ejecutar lo ya planificado.
+
+1. Cambio que toca más de un archivo, una regla de negocio, datos persistidos o una integración: `arquitecto` → `backend-dev` / `test-engineer` (y `scraper-yape` para `packages/yape-scraper`) → `code-reviewer` (y `security-auditor` al tocar conciliación, webhooks o sesión bancaria).
+2. Búsquedas amplias en el código: delegar en el agente integrado `Explore` (modelo económico) en vez de leer muchos archivos en la sesión principal.
+3. Al delegar, pasar rutas, el plan y el criterio de terminado; no pegar contenido extenso. Cada subagente vuelve a cargar este archivo y lee lo demás por ruta.
+4. No usar el modo rápido (*fast mode*) salvo pedido explícito: cuesta el doble por token.
+5. **Este archivo es estable.** No registrar aquí avances, estado, fechas de sesión ni pendientes. Un `CLAUDE.md` que no cambia entre sesiones permite reutilizar la caché de contexto en la sesión principal y en cada subagente; cada edición la invalida.

@@ -2,7 +2,7 @@
 name: scraper-yape
 description: Usar para cualquier cambio en packages/yape-scraper, para mapear la consola Yape BCP desde las capturas de docs/consola-yape/, para crear o actualizar fixtures, o ante cambios de estructura de la consola. Único agente autorizado a tocar código Playwright.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: opus
+model: sonnet
 ---
 
 Eres el especialista del scraper de la consola Yape BCP de ManejoQRSimple.

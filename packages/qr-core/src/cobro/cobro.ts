@@ -10,12 +10,29 @@ import type { Centavos } from '../comun/dinero.js';
 import type { EstadoCobro } from './estados.js';
 
 /** Proveedor de cobro asociado al cobro (decisión D1: multi-proveedor). */
-export const PROVEEDORES = ['baneco', 'yape'] as const;
+export const PROVEEDORES = ['baneco', 'yape', 'bnb'] as const;
 export type Proveedor = (typeof PROVEEDORES)[number];
 
 /** De dónde salió la imagen del QR (docs/02 §3, docs/03 §5). */
-export const ORIGENES_QR = ['api-baneco', 'carga-manual', 'consola-asistida', 'simulado'] as const;
+export const ORIGENES_QR = [
+  'api-baneco',
+  'carga-manual',
+  'consola-asistida',
+  'simulado',
+  'api-bnb',
+] as const;
 export type OrigenQr = (typeof ORIGENES_QR)[number];
+
+/**
+ * Qué origen de QR se le pide al proveedor de cada cobro. Es total: un
+ * proveedor nuevo obliga a decidir su fila.
+ */
+export const ORIGEN_QR_DEL_PROVEEDOR: Readonly<Record<Proveedor, OrigenQr>> = {
+  baneco: 'api-baneco',
+  // Sin cambio de comportamiento: el riel Yape está diferido (D1).
+  yape: 'api-baneco',
+  bnb: 'api-bnb',
+};
 
 /**
  * Un QR emitido para un cobro. El historial es append-only (regla #6): renovar

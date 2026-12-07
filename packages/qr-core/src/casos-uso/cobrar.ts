@@ -30,7 +30,12 @@ import { anularEnProveedor, type QrAnulado } from '../cobro/anulacion.js';
 import { correspondeAvisar, encolarAviso } from '../avisos/aviso.js';
 import type { OrigenTransicion } from '../cobro/estados.js';
 import type { Centavos } from '../comun/dinero.js';
-import { qrEstaVencido, type Cobro, type QrEmitido } from '../cobro/cobro.js';
+import {
+  ORIGEN_QR_DEL_PROVEEDOR,
+  qrEstaVencido,
+  type Cobro,
+  type QrEmitido,
+} from '../cobro/cobro.js';
 import {
   tieneQrPagable,
   transicionar,
@@ -281,7 +286,7 @@ export async function emitirQr(
     venceEn,
     concepto: cobro.concepto,
     qrVersion: cobro.qrVersion + 1,
-    origenEsperado: 'api-baneco',
+    origenEsperado: ORIGEN_QR_DEL_PROVEEDOR[cobro.proveedor],
   });
   if (!esExito(emitido)) {
     return fallo(dePuerto(emitido.error));
@@ -912,7 +917,7 @@ async function rechazarPorAbonoTardio(
   return esExito(revisado) ? fallo({ tipo: 'ABONO_TARDIO', cobroId: cobro.id }) : revisado;
 }
 
-/** Extrae la referencia del proveedor de una clave `baneco:{qrId}:{transactionId}`. */
+/** Extrae la referencia de una clave `baneco:{qrId}:{transacción}` o `bnb:{qrId}:{voucherId}`. */
 function referenciaDe(idDeduplicacion: string): string | null {
   const partes = idDeduplicacion.split(':');
   return partes.length === 3 ? (partes[1] ?? null) : null;

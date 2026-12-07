@@ -24,7 +24,12 @@ declare const marcaDeteccion: unique symbol;
  * por ejemplo— lo haga contra esta lista y no contra una copia a mano. Un riel
  * nuevo acá alcanza a todos los que la usan.
  */
-export const ORIGENES_DETECCION = ['watcher-baneco', 'scraper-yape', 'watcher-simulado'] as const;
+export const ORIGENES_DETECCION = [
+  'watcher-baneco',
+  'scraper-yape',
+  'watcher-simulado',
+  'watcher-bnb',
+] as const;
 
 export type OrigenDeteccion = (typeof ORIGENES_DETECCION)[number];
 
@@ -46,6 +51,7 @@ export const QRS_DEL_RIEL: Readonly<Record<OrigenDeteccion, readonly OrigenQr[]>
   'watcher-baneco': ['api-baneco'],
   'scraper-yape': ['carga-manual', 'consola-asistida'],
   'watcher-simulado': ['simulado'],
+  'watcher-bnb': ['api-bnb'],
 };
 
 /** ¿Una detección de este riel puede pagar un QR de este origen? */
@@ -53,19 +59,35 @@ export function rielCorresponde(origenDeteccion: OrigenDeteccion, origenQr: Orig
   return QRS_DEL_RIEL[origenDeteccion].includes(origenQr);
 }
 
-/** El espacio de claves que solo el banco usa (`claveBaneco`). */
+/** El espacio de claves que solo usa Banco Económico (`claveBaneco`). */
 export const PREFIJO_CLAVE_BANECO = 'baneco:';
 
+/** El espacio de claves que solo usa el BNB (`claveBnb`). */
+export const PREFIJO_CLAVE_BNB = 'bnb:';
+
+/** El prefijo propio de cada riel; `null` si el riel no tiene uno. Es total. */
+const PREFIJO_DEL_RIEL: Readonly<Record<OrigenDeteccion, string | null>> = {
+  'watcher-baneco': PREFIJO_CLAVE_BANECO,
+  'watcher-bnb': PREFIJO_CLAVE_BNB,
+  'scraper-yape': null,
+  'watcher-simulado': null,
+};
+
 /**
- * ¿La clave de deduplicación pertenece al espacio del riel? Solo el riel del
- * banco usa claves `baneco:…` (`claveBaneco`), y **ningún otro** puede usarlas:
- * un documento que dice ser del banco pero trae una clave de otro formato (la
- * evidencia heredada del incidente 4B2 tiene `watcher-baneco` con una clave
- * `simulado:…`), o un detector simulado que reclama una clave real, no cuentan.
+ * ¿La clave de deduplicación pertenece al espacio del riel? Cada banco usa su
+ * prefijo y **ningún otro** puede usarlo: un documento que dice ser de un banco
+ * pero trae una clave de otro formato (la evidencia heredada del incidente 4B2
+ * tiene `watcher-baneco` con una clave `simulado:…`), o un detector simulado que
+ * reclama una clave real, no cuentan.
  */
 export function claveDelRiel(origenDeteccion: OrigenDeteccion, idDeduplicacion: string): boolean {
-  const esDeBaneco = idDeduplicacion.startsWith(PREFIJO_CLAVE_BANECO);
-  return origenDeteccion === 'watcher-baneco' ? esDeBaneco : !esDeBaneco;
+  const propio = PREFIJO_DEL_RIEL[origenDeteccion];
+  if (propio !== null) {
+    return idDeduplicacion.startsWith(propio);
+  }
+  return !Object.values(PREFIJO_DEL_RIEL).some(
+    (ajeno) => ajeno !== null && idDeduplicacion.startsWith(ajeno),
+  );
 }
 
 /**
@@ -133,6 +155,11 @@ export function registrarDeteccion(datos: {
  */
 export function claveBaneco(qrId: string, transactionId: string): string {
   return `baneco:${qrId}:${transactionId}`;
+}
+
+/** Clave de deduplicación del BNB (regla #7): `qrId` + código de bancarización. */
+export function claveBnb(qrId: string, voucherId: string): string {
+  return `${PREFIJO_CLAVE_BNB}${qrId}:${voucherId}`;
 }
 
 /**

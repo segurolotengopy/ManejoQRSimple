@@ -91,7 +91,8 @@ que el correcto es `"sourceBankId": 1`.
 9. ¿Cuáles son las URL de producción (HTTPS) y cómo se entregan las credenciales? La
    documentación solo trae las de pruebas, por HTTP.
 10. ¿Qué costos, comisiones, monto mínimo y límites (por QR, por día) aplican?
-11. Probaremos con pagos reales pequeños: ¿hay alguna restricción? ¿Cómo se devuelve un pago?
+11. Probaremos con pagos reales pequeños: ¿hay alguna restricción? Si tenemos que devolver a un cliente un pago ya recibido por QR, ¿su API tiene
+    una operación de reversa o hacemos una transferencia normal desde nuestra cuenta?
 
 ### Verificación del pago
 

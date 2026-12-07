@@ -53,8 +53,9 @@ dos adaptadores.
 - **Regla 1 / 1bis.** Solo `getQRStatusAsync` y la lista confirman. `ReceiveNotification`
   no trae firma ni autenticación documentada; cualquiera que conozca la URL puede llamarla.
 - **Regla 4 y 9 — `originName`.** La notificación trae el **nombre del titular que pagó**.
-  Se descarta en el borde (Zod) y nunca se guarda ni se registra. Tampoco `sourceBank`
-  más allá de un código si hiciera falta.
+  Por decisión de Andres (2026-12-07) **se guarda** como referencia para el tenant dueño del
+  cobro y para el operador; nunca en logs ni analítica, no prueba el pago ni sirve para
+  conciliar. `sourceBank` no se guarda.
 - **Regla 5.** `amount` llega como número (`1`, `20`): hay que confirmar si son bolivianos
   con decimales. Se convierte a centavos enteros en el borde, sin pasar por `float`.
 - **Regla 6 y `QrAnulado`.** El vencimiento del banco es por **día** (`expirationDate`
@@ -101,7 +102,6 @@ estado final (B4, B5), y seguridad de la notificación (B8).
 
 - **Un riel por notificación sola.** No: sin firma, confirmaría por afirmación del que
   llame a la URL.
-- **Guardar `originName`.** No: nombre de un tercero ajeno al cobro (regla 4).
 - **QR de uso múltiple.** No: sin él no hay anulación, y sin anulación no se cumple la
   regla de no soltar un QR pagable.
 - **Producción.** Sigue bloqueada por las decisiones D1 y D2 de

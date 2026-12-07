@@ -1,14 +1,14 @@
 # Plan del `bnb-gateway`
 
-Estado: **plan; nada construido.** Contexto (Andres): el ambiente de pruebas del BNB solo genera
+Estado: **bloques 1 y 2 construidos en ramas locales (sin subir ni cablear); del 3 en adelante, pendientes.** Contexto (Andres): el ambiente de pruebas del BNB solo genera
 QR, así que los pagos se prueban en producción apenas haya usuario y contraseña. Los de pruebas
 todavía no se tienen.
 
-## Riesgo nuevo (B13)
+## Monto pagado (brecha B13)
 
-El `amount` que devuelve la lista es el del QR generado, **no el pagado**, y el PDF no dice si el
-pagador puede cambiar el monto. Sin esa respuesta (o sin comprobarlo con un pago) no se pasa a
-producción.
+El `amount` que devuelve la lista es el del QR generado, no el pagado. Andres: un QR de monto fijo
+no se puede editar al pagar; no se le pregunta al banco. **Se comprueba en la app en el primer
+pago real**, antes de cobrar a clientes.
 
 ## Bloques (una rama y un PR cada uno)
 
@@ -33,7 +33,8 @@ producción.
 - Monto: decimal en bolivianos; un tercer decimal se rechaza; si no coincide, `EN_REVISION`.
 - Hora: se supone Bolivia solo para la prueba; una hora futura se rechaza.
 - Vigencia máxima de un QR del BNB: 24 horas.
-- Token: un rechazo de inicio de sesión no se reintenta (riesgo de bloqueo).
+- Token: un rechazo no se reintenta; sin token (5xx, 408, 429) espera creciente y tope de 5; un
+  token recién emitido y rechazado corta.
 - `consultarCobro` busca en las listas de generación del día de vencimiento y los dos anteriores.
 
 ## Antes del primer pago
@@ -47,4 +48,4 @@ producción.
 Vigencia de 24 h en producción; rieles uno después del otro o a la vez (a la vez exige puertos y
 consola propios); nombre público `api-bnb` en el contrato (docs/10); autorizar el cambio de
 credencial; cuentas pagadoras y presupuesto. Recomendado: no pasar a producción sin respuesta sobre
-monto, anulación, zona horaria y B13.
+anulación y zona horaria.

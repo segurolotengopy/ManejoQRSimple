@@ -1,6 +1,8 @@
 # Preguntas y pedidos al BNB — QR Simple y Notificación V2
 
 Fecha: 2026-11-23. Estado: **enviadas por correo por Andres (2026-11-24); sin respuesta todavía.** Queda por anotar qué preguntas fueron en el correo.
+> **Reemplazada el 2026-12-07** por `04-preguntas-segunda-ronda.md` (depurada contra el PDF).
+
 Base: `02-especificacion-qr-notificacion-v2.md`. Cada respuesta del banco se anota debajo de
 su pregunta, con fecha, y la más reciente gana sobre el PDF.
 

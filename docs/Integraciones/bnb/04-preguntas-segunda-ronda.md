@@ -111,6 +111,13 @@ que el correcto es `"sourceBankId": 1`.
 24. ¿Cuál es el contacto de soporte y cómo avisan los mantenimientos?
 25. ¿Cuándo se acreditan los fondos y cómo se concilian con el extracto?
 
+### Agregadas (monto pagado y token)
+
+26. La lista de QR devuelve el monto del QR generado. ¿Puede el pagador cambiar el monto de un
+    QR? ¿Dónde se ve el monto realmente pagado?
+27. Para pedir el token, ¿los campos son `accountId` y `authorizationId`, como en la tabla, o
+    `username` y `password`, como en el ejemplo?
+
 ## Qué se retiró de la primera batería, y por qué
 
 | Anterior | Motivo |
@@ -127,6 +134,3 @@ que el correcto es `"sourceBankId": 1`.
 | B6 (contenido de la imagen) | Lo comprobamos nosotros leyendo el primer QR generado. |
 | F6 (otros bancos) | El PDF informa el banco de origen del pago (`sourceBank`), así que se paga desde otras entidades. |
 | G1 a G4 (erratas del PDF) | No bloquean la integración. |
-
-Dato menor para probar, no para preguntar: el ejemplo `curl` del token usa `username` y
-`password`, y la tabla usa `accountId` y `authorizationId`.

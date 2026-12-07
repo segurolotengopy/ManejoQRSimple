@@ -1,0 +1,40 @@
+# @mqs/bnb-aviso
+
+Receptor del aviso de pago del BNB (`POST /<secreto>/ReceiveNotification`).
+**Guarda el aviso y nada más**: no confirma ni cambia cobros, no tiene
+credenciales del banco y no lo consulta. No depende de ningún otro paquete
+`@mqs/*` (`npm run deps:check` lo exige). **No está desplegado.**
+
+## Qué pasa con cada petición
+
+En este orden: método `POST`, IP, secreto en la ruta, `Content-Type`
+`application/json` (se admite `; charset=…`), cuerpo de hasta 8192 bytes, JSON,
+esquema y guardado. Cualquier fallo es **404 sin cuerpo** y no toca el almacén.
+
+| Resultado | Respuesta |
+|---|---|
+| Aviso nuevo o repetido | 200 `{"success": true, "message": "OK"}` |
+| Fallo del almacén | 503 `{"success": false, "message": "Error temporal"}` |
+
+Se guarda en `avisosBnb/{QRId}_{VoucherId}` con `create()`: `qrId`, `voucherId`,
+`transactionDateTime` (texto, tal como llega), `recibidoEn` y `originName`.
+En el registro solo salen `resultado`, y según el caso `qrId`, o `motivo` e
+`ipOrigen`.
+
+## Configuración
+
+- `config/ips-bnb.json`: IP sueltas o CIDR del banco. **Hoy está vacío: no entra
+  nadie.** Una entrada inválida (o un `/0`) invalida la lista entera.
+- Secreto `BNB_AVISO_SECRETO_RUTA`: `^[A-Za-z0-9_-]{43,128}$`, sin salto de línea
+  final. Sin un valor válido no entra nadie.
+
+## Pendiente antes de desplegar
+
+- Confirmar `REGION` (`src/funcion.ts`).
+- Comprobar `SALTOS_DE_CONFIANZA = 1` contra un `X-Forwarded-For` real.
+- `functions-framework`, que ejecuta la función en la nube, lee el JSON **antes**
+  de llamar a este código: un JSON mal formado con `Content-Type` JSON recibe su
+  400, sin pasar por los controles de IP ni de secreto. No llega al almacén, pero
+  no es el 404 sin cuerpo. Hay que ver qué devuelve y qué registra.
+- Declarar en `firebase.json` el origen y el entorno de Node de la función.
+- Cargar las IP del banco y crear el secreto.

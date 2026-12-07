@@ -67,8 +67,10 @@ module.exports = {
         'Firestore, la persistencia ' +
         'dejaría de estar detrás de un puerto y ADR-002 quedaría en el papel.',
       from: {
+        // bnb-aviso es un servicio aislado con su propia colección: no puede
+        // usar firestore-store (regla bnb-aviso-aislado).
         pathNot:
-          '^(packages/(firestore-store|functions|composicion|baneco-satelite)|tools/demo-local)/',
+          '^(packages/(firestore-store|functions|composicion|baneco-satelite|bnb-aviso)|tools/demo-local)/',
       },
       to: { path: 'node_modules/(firebase-admin|@google-cloud|firebase)/' },
     },
@@ -99,6 +101,22 @@ module.exports = {
         'que es justo lo que el puerto NotificadorConsumidor evita (ADR-002).',
       from: { pathNot: '^packages/(avisos-consumidor|composicion)/' },
       to: { path: '^packages/avisos-consumidor/' },
+    },
+    {
+      name: 'bnb-aviso-aislado',
+      severity: 'error',
+      comment:
+        'El receptor del aviso del BNB no importa ningún otro paquete: así no ' +
+        'tiene cómo tocar un cobro ni consultar al banco.',
+      from: { path: '^packages/bnb-aviso/' },
+      to: { path: '^(packages|tools)/', pathNot: '^packages/bnb-aviso/' },
+    },
+    {
+      name: 'nadie-importa-bnb-aviso',
+      severity: 'error',
+      comment: 'bnb-aviso es un servicio que se despliega solo, no una librería.',
+      from: { pathNot: '^packages/bnb-aviso/' },
+      to: { path: '^packages/bnb-aviso/' },
     },
     {
       name: 'demo-web-sin-adaptadores',

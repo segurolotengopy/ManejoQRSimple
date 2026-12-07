@@ -4,7 +4,16 @@
 > trabajo y antes de cualquier pausa. Al retomar, leer esto primero.
 > Nunca contiene secretos — solo estado, decisiones y próximos pasos.
 
-**Última actualización:** 2026-10-02, sesión «4B2: un detector simulado no confirma un QR real» (rama
+**Última actualización:** 2026-12-07, «Análisis BNB»: Andres se reunió con el BNB: piden la URL del webhook y **en su ambiente de pruebas no hay pagos**, así que la prueba va directo a producción. El webhook es un servicio nuestro que no existe todavía. Segunda batería de preguntas (25) en `docs/Integraciones/bnb/04-preguntas-segunda-ronda.md`, sin enviar. **Decidido: el BNB entra al webhook por filtrado de IP** (plan en `05-plan-webhook.md`, nada desplegado). Antes, 2026-11-23, sesión «Análisis BNB»: Andres entregó la especificación oficial
+«Medio de Pago QR / Notificación V2» del BNB. Hay generación de QR, estado, lista por fecha,
+**anulación** y **notificación de pago**; encaja como segundo riel (`bnb-gateway`, `api-bnb`,
+`watcher-bnb`). Brechas críticas: el estado no trae monto ni fecha de pago, la lista es por fecha
+de generación, la notificación no tiene firma. Quedó `docs/Integraciones/bnb/02-…` y `03-preguntas-al-banco.md`
+(**enviadas por correo por Andres el 2026-11-24**, sin respuesta). **Decidido por Andres: el BNB será un segundo riel junto a Baneco.** **Decidido también: un tercer riel por la API oficial del BCP** (sin especificación todavía: Andres abre una cuenta de empresa en el BCP y el banco enviará sus documentos de integración después;  `docs/Integraciones/bcp/01-pedidos-al-banco.md`; Yape por consola sigue diferido y es otra cosa). **Registrada la «Variante C» (QR genérico abierto verificado por consola, `docs/03` §5): diferida, solo demo, no se construye** (atribución ambigua, sin vencimiento ni anulación, sin capturas). Nada implementado. Antes, 2026-10-23, sesión «Análisis BNB» (rama `claude/bnb-analysis-f4fa73`): solo
+documentación. Se leyó el portal de APIs del Banco Nacional de Bolivia y se dejó
+`docs/Integraciones/bnb/01-analisis-portal-api.md` (QR Simple v2.0.0 solo en sandbox; sin anulación,
+sin webhook y sin datos de producción). Nada implementado ni decidido; la lectura llegó resumida y
+hay que contrastarla con el original o con la especificación oficial del banco. Antes, 2026-10-02, sesión «4B2: un detector simulado no confirma un QR real» (rama
 `fix/detector-simulado-prod`, sin commitear al cierre de esta nota; decisión 27). Antes, 2026-10-01,
 sesión «bloque 4: el pase a producción». **Empezó con un
 análisis y un acta, no con un pase, y la conclusión es que no procede todavía** (decisión 25). Hoy
@@ -742,6 +751,39 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
         satélite no arrancan.
       - Amenaza T15 en `docs/06`: el aviso falsificado es T9 en la dirección opuesta.
       - 929 tests (49 nuevos), typecheck, lint, `deps:check` y build en verde.
+      - **Auditoría posterior al merge (2026-10-02).** El PR #40 se mergeó el 2026-09-20
+        sin aplicar los hallazgos de su auditoría de seguridad: la sesión que los
+        corregía se cortó a mitad y quedaron sin registrar. Se retomaron en la rama
+        `fix/aviso-hallazgos-auditoria`:
+        - **Bloqueante (corregido):** el aviso anunciaba el monto del **cobro** y no el
+          del **abono**, y no decía si lo resolvió una persona. Con un abono por menos
+          aceptado a mano, el consumidor habría entregado contra plata que no entró, y
+          `estadoCobro` decía otra cosa. Ahora el aviso trae `cobro.pago` con la misma
+          forma y los mismos valores que `estadoCobro` (`pago.monto` = lo que entró,
+          `cobro.monto` = lo que pedía, `pago.confirmadoPor`), armado por **una sola
+          función** (`vistaPublicaDelPago`) que usan los dos canales. La revisión de
+          código del PR #94 detectó que la primera corrección ponía el monto del abono
+          en `cobro.monto` y hacía divergir los dos canales; se rehízo con esa forma
+          única. La prueba falla sin la corrección.
+        - Corregidos: redirecciones (el aviso ya no las sigue: un 307 hacia `127.0.0.1`
+          lo habría hecho salir desde adentro de la máquina), cuerpo de la respuesta del
+          consumidor (se cancela en vez de leerlo entero), escalera de reintentos (el
+          primer escalón de 30 s no se usaba nunca), y la lectura de destinos (id
+          inválido, dos variables que pisaban al mismo consumidor, secreto compartido o
+          igual al token de cualquier consumidor o del dueño), el índice compuesto de
+          Firestore que faltaba para `listarParaEnviar` (el emulador no lo exige; en
+          Firestore real cada pasada habría fallado y ningún aviso saldría). El ejemplo de verificación de `docs/10` §4.6 no miraba `t` y
+          lanzaba con firmas de otro largo; se reemplazó.
+        - **Siguen abiertos, a propósito:** (5) la entrega es secuencial y un consumidor
+          que no contesta suma hasta 10 s por aviso a cada vuelta del satélite —falta un
+          presupuesto de tiempo por tanda—; (7) un consumidor sin destino cierra su aviso
+          como `SIN_DESTINO` aunque la causa sea un typo en el nombre de la variable;
+          (9) la entrega es "al menos una vez": dos satélites a la vez entregarían dos
+          veces, cubierto hoy por la deduplicación del consumidor por `idEvento`;
+          (11) `aplicar()` informa `avisoNoEncolado` y ningún llamador lo registra: un
+          aviso que no llega a la cola se pierde sin rastro (tolerable, el consumidor
+          consulta, pero no visible); (12) el paso de avisos del satélite
+          (`baneco-satelite/src/main.ts`) y `fetchComoTransporte` no tienen prueba propia.
 
 ### En espera (bloqueos externos)
 
@@ -753,6 +795,7 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
 | ~~Pago manual de un QR de prueba por el banco (A2)~~ | — | — | **Reemplazado el 2026-09-20** por pagos propios de monto mínimo en producción (decisión 21). Las fixtures reales salen de ahí. |
 | IPs del webhook (D1) | 2026-08-27 | Solo el Hito B3 (webhook) | Se opera sin webhook. |
 | Decisión del dueño sobre WhatsAppModular (docs/04 §2.3) | 2026-08-27 | `wa-bridge` — **sin él ningún cobro real pasa de `QR_ACTIVO`** | Demo con `MESSAGING_PROVIDER=mock`. |
+| Preguntas al BNB (`docs/Integraciones/bnb/03-preguntas-al-banco.md`, sin enviar) | 2026-11-23 | Cualquier adaptador BNB (no hay ninguno planeado) | Solo análisis; sin contacto con el banco todavía. |
 | Capturas de la consola Yape BCP | — | Riel Yape (diferido, D1) | Sin impacto en Baneco. |
 
 ### Riesgos abiertos

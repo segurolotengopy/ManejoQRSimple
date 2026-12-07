@@ -69,3 +69,14 @@ este plan.
 Se publica **cerrado**: la URL existe y se puede mandar en el correo al banco, pero no deja entrar
 a nadie hasta cargar las direcciones IP que respondan (pregunta 2). La ruta se confirma con la
 pregunta 3.
+
+## Decisiones de Andres al planificar el código (2026-12-07)
+
+- Mismo proyecto `manejoqrsimple`. Hoy no tiene base de datos, funciones ni facturación
+  (Baneco corre en la computadora del dueño). La base que se cree servirá a ambos rieles.
+- Región **`us-central1`** (la base no se puede mover después).
+- El receptor es un paquete aislado, `bnb-aviso`; se ajusta la regla de dependencias de
+  `CLAUDE.md` en su PR.
+- La ruta lleva el secreto: se excluyen los registros de solicitudes de la función.
+- Se publica **desde GitHub, con aprobación del dueño** en un entorno protegido; las reglas
+  del proyecto prohíben desplegar y manejar secretos desde una sesión, y se mantienen.

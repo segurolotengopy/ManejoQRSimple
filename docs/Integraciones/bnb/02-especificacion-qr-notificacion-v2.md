@@ -90,6 +90,10 @@ dos adaptadores.
 - **B11. Vigencia del token, errores y límites.** No hay duración del token, catálogo de
   errores, límites de uso ni tope por QR o por día.
 - **B12. Longitudes.** `gloss`, `additionalData` y `qrId` sin largo máximo ni formato.
+- **B13. No hay monto pagado.** El `amount` de la lista es el del QR generado, así que la
+  conciliación de monto compara el cobro consigo mismo. Vale solo si un QR de monto fijo no se
+  puede editar al pagar: **se comprueba en la app en el primer pago real, antes de cablear
+  cobros de clientes**.
 
 ## 5. Pendientes para solicitar al BNB
 

@@ -62,13 +62,17 @@ export class ClienteBnb {
 
     const token = await this.tokens.obtener();
     if (!esExito(token)) return token;
+    const usada = this.tokens.generacion;
     let respuesta = await enviar(token.valor);
 
     // Un único reintento con token nuevo ante 401: el banco no ejecutó nada.
     if (esExito(respuesta) && respuesta.valor.status === 401) {
-      const nuevo = await this.tokens.renovar();
+      const nuevo = await this.tokens.renovarTras401(usada);
       if (!esExito(nuevo)) return nuevo;
       respuesta = await enviar(nuevo.valor);
+      if (esExito(respuesta) && respuesta.valor.status === 401) {
+        return fallo(this.tokens.cortar());
+      }
     }
     if (!esExito(respuesta)) return respuesta;
     if (respuesta.valor.status !== 200) return fallo(errorDeEstado(respuesta.valor.status));

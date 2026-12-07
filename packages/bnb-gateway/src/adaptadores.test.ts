@@ -152,6 +152,14 @@ describe('consultarCobro', () => {
     expect(!esExito(r) && r.error).toMatchObject({ tipo: 'RESPUESTA_INVALIDA', reintentable: true });
   });
 
+  it.each([{ voucherId: 'ZZ99YY88XX' }, { statusId: 1 }])(
+    'una fila que no coincide (%o) no es el pago',
+    async (cambio) => {
+      const r = await pagado(filaPagada(cambio)).watcher.consultarCobro('51');
+      expect(!esExito(r) && r.error).toMatchObject({ reintentable: true });
+    },
+  );
+
   it('repetido en dos días: no se elige uno', async () => {
     const { watcher, banco } = pagado();
     banco.listas.set('2026-08-26', [filaPagada()]);

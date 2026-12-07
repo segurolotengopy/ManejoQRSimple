@@ -80,6 +80,8 @@ packages/qr-core/         Dominio puro. NO importa nada. Cobros, QRs, máquina
 packages/baneco-gateway/  Adaptador de la API oficial de Banco Económico
                           (QrProvider + PaymentWatcher). Único paquete que
                           conoce esa API. Corre como satélite (ADR-006).
+packages/bnb-aviso/       Receptor del aviso de pago del BNB (Cloud Function).
+                          Solo guarda el aviso; nunca cambia un cobro.
 packages/yape-scraper/    Adaptador Playwright de la consola Yape BCP.
                           SOLO LECTURA. Corre en la ThinkPad del dueño
                           (Fase 2: promovible a VM OCI — ver ADR-003).
@@ -105,8 +107,10 @@ a otro adaptador. Nada fuera de `yape-scraper` importa Playwright ni conoce la
 consola del banco. Nada fuera de `baneco-gateway` conoce la API de Baneco. Nada
 fuera de `wa-bridge` llama a WhatsAppModular. Nada fuera de `firestore-store`
 importa el SDK de Firebase. Nada fuera de `avisos-consumidor` sabe que el aviso
-al consumidor viaja por HTTP ni con qué firma. Se valida en CI
-(`npm run deps:check`).
+al consumidor viaja por HTTP ni con qué firma. De la API del BNB, el formato del
+aviso entrante vive solo en `bnb-aviso`, paquete aislado que no importa nada del
+monorepo (y que usa el SDK de Firebase por su cuenta); el resto de esa API es de
+`bnb-gateway`. Se valida en CI (`npm run deps:check`).
 
 ---
 

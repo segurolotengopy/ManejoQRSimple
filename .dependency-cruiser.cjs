@@ -29,9 +29,9 @@ module.exports = {
       comment:
         'Ningún adaptador conoce a otro adaptador. Se comunican por el dominio, ' +
         'nunca entre sí.',
-      from: { path: '^packages/(baneco-gateway|yape-scraper|wa-bridge)/' },
+      from: { path: '^packages/(baneco-gateway|bnb-gateway|yape-scraper|wa-bridge)/' },
       to: {
-        path: '^packages/(baneco-gateway|yape-scraper|wa-bridge)/',
+        path: '^packages/(baneco-gateway|bnb-gateway|yape-scraper|wa-bridge)/',
         pathNot: '^packages/$1/',
       },
     },
@@ -55,6 +55,15 @@ module.exports = {
         'ese mismo adaptador contra el banco.',
       from: { pathNot: '^(packages/(baneco-gateway|functions|composicion)|tools/baneco-b0)/' },
       to: { path: '^packages/baneco-gateway/' },
+    },
+    {
+      name: 'api-bnb-solo-en-su-gateway',
+      severity: 'error',
+      comment:
+        'Solo bnb-gateway conoce la API del BNB. functions y composicion lo ' +
+        'cablean; tools/bnb-credencial cambia la credencial inicial.',
+      from: { pathNot: '^(packages/(bnb-gateway|functions|composicion)|tools/bnb-credencial)/' },
+      to: { path: '^packages/bnb-gateway/' },
     },
     {
       name: 'firebase-solo-en-firestore-store',
@@ -108,7 +117,7 @@ module.exports = {
         'ni Cloud Functions, y no aloja lógica de negocio.',
       from: { path: '^packages/demo-web/' },
       to: {
-        path: '^packages/(baneco-gateway|yape-scraper|wa-bridge|functions)/',
+        path: '^packages/(baneco-gateway|bnb-gateway|yape-scraper|wa-bridge|functions)/',
       },
     },
     {

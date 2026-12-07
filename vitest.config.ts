@@ -12,6 +12,7 @@ export default defineConfig({
     alias: {
       '@mqs/qr-core': paquete('qr-core'),
       '@mqs/baneco-gateway': paquete('baneco-gateway'),
+      '@mqs/bnb-gateway': paquete('bnb-gateway'),
       '@mqs/firestore-store': paquete('firestore-store'),
       '@mqs/composicion': paquete('composicion'),
       '@mqs/baneco-satelite': paquete('baneco-satelite'),

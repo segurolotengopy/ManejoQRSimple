@@ -7,6 +7,7 @@
   "references": [
     { "path": "packages/qr-core" },
     { "path": "packages/baneco-gateway" },
+    { "path": "packages/bnb-gateway" },
     { "path": "packages/yape-scraper" },
     { "path": "packages/wa-bridge" },
     { "path": "packages/functions" },

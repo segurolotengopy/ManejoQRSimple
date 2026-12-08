@@ -29,6 +29,7 @@ describe('función bnbAviso', () => {
       minInstances: 0,
       availableMemoryMb: 256,
       timeoutSeconds: 10,
+      serviceAccountEmail: 'bnb-aviso-run@manejoqrsimple.iam.gserviceaccount.com',
       httpsTrigger: { invoker: ['public'] },
       secretEnvironmentVariables: [{ key: 'BNB_AVISO_SECRETO_RUTA' }],
     });

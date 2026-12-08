@@ -56,6 +56,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Avisos de pago del BNB: solo los crea bnb-aviso con el Admin SDK. Nadie los
+    // lee desde un cliente.
+    match /avisosBnb/{avisoId} {
+      allow read, write: if false;
+    }
+
     // Todo lo no contemplado queda negado, incluida la lectura.
     match /{document=**} {
       allow read, write: if false;

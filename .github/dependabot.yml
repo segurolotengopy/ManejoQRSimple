@@ -29,6 +29,21 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
+  # Publicación del aviso del BNB (docs/05 §6). Las versiones de bnb-aviso deben
+  # coincidir con las de packages/bnb-aviso: el workflow falla si no.
+  - package-ecosystem: npm
+    directories:
+      - "/despliegue/bnb-aviso"
+      - "/despliegue/herramientas"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    open-pull-requests-limit: 3
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

@@ -1,0 +1,10 @@
+{
+  "name": "bnb-aviso-herramientas",
+  "private": true,
+  "devDependencies": {
+    "firebase-tools": "15.38.1"
+  },
+  "overrides": {
+    "tar": "8.1.5"
+  }
+}

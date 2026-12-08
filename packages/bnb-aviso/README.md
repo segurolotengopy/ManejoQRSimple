@@ -38,3 +38,22 @@ En el registro solo salen `resultado`, y según el caso `qrId`, o `motivo` e
   no es el 404 sin cuerpo. Hay que ver qué devuelve y qué registra.
 - Declarar en `firebase.json` el origen y el entorno de Node de la función.
 - Cargar las IP del banco y crear el secreto.
+
+## Límite aceptado: el framework lee el cuerpo antes que este código
+
+Aceptado por Andres el 2026-12-07, tras la auditoría de seguridad. En la nube,
+`functions-framework` interpreta el cuerpo antes de llamar al manejador (tope práctico: el de
+Cloud Run, 32 MiB). Es una excepción declarada a dos criterios:
+
+- Un JSON mal formado recibe 400 en lugar de 404, desde cualquier IP, sin pasar por el filtro.
+- El error de ese caso queda en Cloud Logging con un trozo del cuerpo.
+- Pedidos enormes pueden ocupar las dos instancias y dejar sin entrar un aviso real. El aviso
+  no es la fuente de verdad: la confirmación sale de la consulta al banco (aún sin cablear).
+
+No se resuelve desde `onRequest`; haría falta un balanceador con Cloud Armor (con costo) o un
+servicio propio en Cloud Run.
+
+## Pendientes anotados de la revisión (no bloquean)
+
+- Ninguna prueba comprueba que `config/ips-bnb.json` se encuentre desde `dist/` tras el build.
+- Un error al leer el secreto o al abrir Firestore respondería 500, no 404 ni 503.

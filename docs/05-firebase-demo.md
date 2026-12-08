@@ -150,7 +150,8 @@ se agrega solo el permiso que nombre el error.
 
 **Pendientes (no bloquean; dueño: sesión «Análisis BNB», antes de publicar):** comprobar si el
 entorno permite a un administrador saltarse al revisor (`can_admins_bypass`) y desactivarlo; si
-`firebase deploy` se detiene por la política de limpieza de Artifact Registry, crearla y repetir.
+`firebase deploy` se detiene por la política de limpieza de Artifact Registry, crearla y repetir;
+quitar el rol Editor a la cuenta por defecto de Compute (el despliegue puede actuar como ella).
 
 **Volver atrás:** quitar a `allUsers` el rol `roles/run.invoker` del servicio
 corta el acceso al instante; luego se deshabilitan el proveedor de identidad y

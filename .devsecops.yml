@@ -1,6 +1,8 @@
 # Manifiesto del estándar DevSecOps (esquema: .github/devsecops.schema.json;
 # convenciones: 00-gobernanza/00-convenciones.md de SeguridadGeneral).
-# Stack solo-ci: este repositorio no despliega nada. La calidad (lint, tipos,
+# Stack solo-ci. La única publicación es la del aviso del BNB, a mano y con
+# aprobación (docs/05 §6); falta consultar al dueño del estándar si eso cambia
+# `produccion`/`proveedor`. La calidad (lint, tipos,
 # pruebas y build) es el job `verify` de ci.yml, propio del repositorio, y por
 # eso no se declara aquí una cobertura mínima: el estándar solo la mide en los
 # repositorios de Python.

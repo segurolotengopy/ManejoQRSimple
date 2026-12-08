@@ -100,7 +100,32 @@ acta `docs/produccion/acta-v0.1.0.md`).
 
 ## 6. Despliegue
 
-`firebase deploy` SOLO manual y pedido explícitamente por el dueño (está en la
-lista deny de `.claude/settings.json`). CI valida; no despliega. Si más adelante
-se automatiza, será con Workload Identity Federation como en WhatsApp-Modular
-(docs/09 de ese repo), nunca con llaves estáticas en GitHub.
+`firebase deploy` no se ejecuta desde una sesión (está en la lista deny de
+`.claude/settings.json`). CI valida; no despliega. Lo único que se publica es el
+**aviso del BNB** (`packages/bnb-aviso`) con las reglas e índices de Firestore,
+desde GitHub, con Workload Identity Federation y sin llaves estáticas.
+
+**Quién autoriza:** Andres, con un botón en el chat, **cada ejecución**. Claude
+lanza el workflow con `AndresAlberdi` y aprueba el entorno con la segunda cuenta,
+`segurolotengopy` (por eso el revisor del entorno `bnb-aviso` es esa cuenta y
+tiene `prevent_self_review`). Sin el botón de esa ejecución no se aprueba.
+
+| Pieza | Qué hace |
+|---|---|
+| `.github/workflows/bnb-aviso-secreto.yml` | Una sola vez: crea la clave de la ruta (`BNB_AVISO_SECRETO_RUTA`) y la URL para el banco (`BNB_AVISO_URL_BANCO`) en Secret Manager, sin mostrarlas. Si existen, falla |
+| `.github/workflows/bnb-aviso-desplegar.yml` | Compila y publica `functions:bnb-aviso`, reglas e índices. Solo desde `main` |
+| `despliegue/bnb-aviso/` | Lo que se sube: `package.json` y lockfile propios; `dist/` y `config/` los copia el workflow |
+| `despliegue/herramientas/` | `firebase-tools` fijado por lockfile |
+
+Proyecto `manejoqrsimple`, base y función en `us-central1`. El dueño copia la URL
+completa desde la consola de Secret Manager (`BNB_AVISO_URL_BANCO`) para
+mandarla al banco: es `https://bnbaviso-<número>.us-central1.run.app/<clave>/ReceiveNotification`.
+
+Como la ruta lleva la clave, **antes de publicar** se excluyen del sink
+`_Default` los registros de pedidos del servicio `bnbaviso`
+(`log_id("run.googleapis.com/requests")`).
+
+**Volver atrás:** quitar a `allUsers` el rol `roles/run.invoker` del servicio
+corta el acceso al instante; luego se deshabilitan el proveedor de identidad y
+las cuentas de servicio. Borrar la función o los secretos lo hace el dueño desde
+la consola (las sesiones no pueden).

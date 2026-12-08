@@ -24,6 +24,8 @@ ui-debug.log
 # Build y dependencias
 node_modules/
 dist/
+# Copia que arma el workflow de publicación del aviso del BNB
+despliegue/bnb-aviso/config/
 coverage/
 *.tsbuildinfo
 

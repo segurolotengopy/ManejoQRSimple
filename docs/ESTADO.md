@@ -4,7 +4,11 @@
 > trabajo y antes de cualquier pausa. Al retomar, leer esto primero.
 > Nunca contiene secretos — solo estado, decisiones y próximos pasos.
 
-**Última actualización:** 2026-12-07, webhook BNB, bloque 1 (rama `feat/bnb-aviso`, local, sin PR): código y
+**Última actualización:** 2026-12-08, webhook BNB, bloque 2 (rama `feat/bnb-aviso-despliegue`): workflows de
+publicación desde GitHub (`docs/05-firebase-demo.md §6`). **Nada creado en Google ni desplegado**; la
+facturación la activa Andres más tarde.
+
+Antes, 2026-12-07, webhook BNB, bloque 1 (fusionado, PR 107): código y
 pruebas de `@mqs/bnb-aviso`, que recibe el aviso y lo guarda en `avisosBnb` sin tocar cobros. **Nada desplegado.**
 Falta la revisión de `security-auditor` y lo pendiente antes de desplegar (`packages/bnb-aviso/README.md`).
 

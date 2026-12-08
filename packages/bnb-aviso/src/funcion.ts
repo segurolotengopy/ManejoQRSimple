@@ -11,8 +11,11 @@ import { cargarFiltroDeIps } from './ips.js';
 import { crearReceptor, type Receptor } from './receptor.js';
 import type { EventoDeRegistro } from './tipos.js';
 
-// Por confirmar antes de desplegar (debe acompañar a la región de Firestore).
+// Confirmada por Andres: us-central1, igual que Firestore.
 export const REGION = 'us-central1';
+
+// Cuenta propia: solo Firestore y su secreto, nunca la de Compute por defecto.
+export const CUENTA_DE_EJECUCION = 'bnb-aviso-run@manejoqrsimple.iam.gserviceaccount.com';
 
 const secretoDeRuta = defineSecret('BNB_AVISO_SECRETO_RUTA');
 
@@ -83,6 +86,7 @@ export const bnbAviso = onRequest(
     memory: '256MiB',
     timeoutSeconds: 10,
     invoker: 'public',
+    serviceAccount: CUENTA_DE_EJECUCION,
     secrets: [secretoDeRuta],
   },
   manejar,

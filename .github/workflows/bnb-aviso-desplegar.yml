@@ -1,0 +1,80 @@
+name: Publicar el aviso del BNB
+
+# Publica la función bnbAviso y las reglas de Firestore (docs/05 §6).
+# Solo a mano, solo desde main y solo tras la aprobación del entorno protegido.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bnb-aviso
+  cancel-in-progress: false
+
+jobs:
+  guarda:
+    name: Guarda
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      # Si el repositorio pasara a privado, GitHub quita los revisores sin avisar.
+      - name: Rama main y entorno con revisor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::solo se publica desde main"; exit 1
+          fi
+          revisores="$(gh api "repos/$GITHUB_REPOSITORY/environments/bnb-aviso" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers" and .prevent_self_review == true)] | length')"
+          if [ "$revisores" -lt 1 ]; then
+            echo "::error::el entorno bnb-aviso no exige revisor distinto de quien lanza"; exit 1
+          fi
+
+  desplegar:
+    name: Publicar
+    needs: guarda
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: bnb-aviso
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Compilar
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build -w @mqs/bnb-aviso
+      - name: Armar la carpeta de publicación
+        run: |
+          set -euo pipefail
+          diff <(jq -S .dependencies packages/bnb-aviso/package.json) \
+               <(jq -S .dependencies despliegue/bnb-aviso/package.json)
+          rm -rf despliegue/bnb-aviso/dist despliegue/bnb-aviso/config
+          cp -r packages/bnb-aviso/dist packages/bnb-aviso/config despliegue/bnb-aviso/
+          test -f despliegue/bnb-aviso/dist/funcion.js
+          test -f despliegue/bnb-aviso/config/ips-bnb.json
+          npm ci --omit=dev --ignore-scripts --prefix despliegue/bnb-aviso
+          npm ci --ignore-scripts --prefix despliegue/herramientas
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER_BNB }}
+          service_account: ${{ vars.WIF_SA_BNB_DESPLIEGUE }}
+      - name: Publicar función, reglas e índices
+        run: |
+          set -euo pipefail
+          despliegue/herramientas/node_modules/.bin/firebase deploy \
+            --only functions:bnb-aviso,firestore:rules,firestore:indexes \
+            --project manejoqrsimple --non-interactive

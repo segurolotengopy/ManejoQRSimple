@@ -55,7 +55,8 @@ jobs:
       - name: Compilar
         run: |
           set -euo pipefail
-          npm ci
+          # Sin scripts de instalación: este job puede pedir la identidad de Google.
+          npm ci --ignore-scripts
           npm run build -w @mqs/bnb-aviso
       - name: Armar la carpeta de publicación
         run: |

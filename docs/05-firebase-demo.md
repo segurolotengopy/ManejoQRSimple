@@ -112,7 +112,7 @@ tiene `prevent_self_review`). Sin el botón de esa ejecución no se aprueba.
 
 | Pieza | Qué hace |
 |---|---|
-| `.github/workflows/bnb-aviso-secreto.yml` | Una sola vez: crea la clave de la ruta (`BNB_AVISO_SECRETO_RUTA`) y la URL para el banco (`BNB_AVISO_URL_BANCO`) en Secret Manager, sin mostrarlas. Si existen, falla |
+| `.github/workflows/bnb-aviso-secreto.yml` | Una sola vez: crea la clave de la ruta (`BNB_AVISO_SECRETO_RUTA`) y la URL para el banco (`BNB_AVISO_URL_BANCO`) en Secret Manager, sin mostrarlas. Si ya está creado, falla; una ejecución cortada se puede repetir |
 | `.github/workflows/bnb-aviso-desplegar.yml` | Compila y publica `functions:bnb-aviso`, reglas e índices. Solo desde `main` |
 | `despliegue/bnb-aviso/` | Lo que se sube: `package.json` y lockfile propios; `dist/` y `config/` los copia el workflow |
 | `despliegue/herramientas/` | `firebase-tools` fijado por lockfile |
@@ -124,6 +124,33 @@ mandarla al banco: es `https://bnbaviso-<número>.us-central1.run.app/<clave>/Re
 Como la ruta lleva la clave, **antes de publicar** se excluyen del sink
 `_Default` los registros de pedidos del servicio `bnbaviso`
 (`log_id("run.googleapis.com/requests")`).
+
+### Cómo quedan limitadas las identidades
+
+Se configura así, y así se comprueba antes de la primera publicación.
+
+- **Proveedor OIDC** (emisor `https://token.actions.githubusercontent.com`), con la condición
+  `assertion.repository_id=='1334695371' && assertion.repository_owner_id=='313242006' &&
+  assertion.environment=='bnb-aviso' && assertion.ref=='refs/heads/main'` y el atributo
+  `attribute.workflow_ref=assertion.workflow_ref`.
+- **Cada cuenta solo la usa su workflow:** `roles/iam.workloadIdentityUser` para
+  `principalSet://…/workloadIdentityPools/github/attribute.workflow_ref/segurolotengopy/ManejoQRSimple/.github/workflows/<archivo>@refs/heads/main`.
+  `gh-bnb-despliegue` ↔ `bnb-aviso-desplegar.yml`; `gh-bnb-secreto` ↔ `bnb-aviso-secreto.yml`.
+  Nunca se liga por `repository` ni por `sub`.
+- **Entorno `bnb-aviso`:** revisor obligatorio, `prevent_self_review` y solo ramas protegidas.
+
+| Cuenta | Roles |
+|---|---|
+| `bnb-aviso-run` (ejecución) | `datastore.user`; `secretmanager.secretAccessor` solo sobre `BNB_AVISO_SECRETO_RUTA` |
+| `gh-bnb-secreto` | `secretmanager.admin`, **temporal: se quita apenas se crea el secreto** |
+| `gh-bnb-despliegue` | `cloudfunctions.admin`, `run.admin`, `artifactregistry.reader`, `serviceusage.serviceUsageConsumer`, `firebaserules.admin`, `datastore.indexAdmin`, `firebase.viewer`; `secretmanager.viewer` sobre el secreto; `iam.serviceAccountUser` solo sobre `bnb-aviso-run` y la cuenta por defecto de Compute |
+
+La lista de roles de despliegue no está comprobada: si la primera publicación falla con 403,
+se agrega solo el permiso que nombre el error.
+
+**Pendientes (no bloquean; dueño: sesión «Análisis BNB», antes de publicar):** comprobar si el
+entorno permite a un administrador saltarse al revisor (`can_admins_bypass`) y desactivarlo; si
+`firebase deploy` se detiene por la política de limpieza de Artifact Registry, crearla y repetir.
 
 **Volver atrás:** quitar a `allUsers` el rol `roles/run.invoker` del servicio
 corta el acceso al instante; luego se deshabilitan el proveedor de identidad y

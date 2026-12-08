@@ -45,6 +45,7 @@ export {
   qrEstaVencido,
   PROVEEDORES,
   ORIGENES_QR,
+  ORIGEN_QR_DEL_PROVEEDOR,
   type Cobro,
   type DatosConsumidor,
   type OrigenQr,
@@ -89,12 +90,14 @@ export {
 } from './conciliacion/conciliar.js';
 export {
   claveBaneco,
+  claveBnb,
   claveDelRiel,
   claveHash,
   deteccionDelRiel,
   esOrigenDeteccion,
   ORIGENES_DETECCION,
   PREFIJO_CLAVE_BANECO,
+  PREFIJO_CLAVE_BNB,
   QRS_DEL_RIEL,
   registrarDeteccion,
   rielCorresponde,

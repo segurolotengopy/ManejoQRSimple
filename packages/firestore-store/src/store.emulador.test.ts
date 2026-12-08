@@ -831,3 +831,12 @@ describe('contarDatosSimulados()', () => {
     expect(JSON.stringify(r)).not.toContain('detalle-que-no-debe-salir');
   });
 });
+
+describe('un cobro del BNB va y vuelve', () => {
+  it('conserva proveedor bnb', async () => {
+    const repo = new CobroRepositoryFirestore(db);
+    expect(esExito(await repo.guardar(unCobro({ id: 'cobro-bnb-1', proveedor: 'bnb' })))).toBe(true);
+    const leido = await repo.obtener('cobro-bnb-1');
+    expect(esExito(leido) && leido.valor?.proveedor).toBe('bnb');
+  });
+});

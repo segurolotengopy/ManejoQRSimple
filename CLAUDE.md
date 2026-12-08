@@ -148,7 +148,10 @@ El código debe hacerlas **imposibles de violar**, no solo evitarlas.
 4. **Minimización de datos bancarios:** de la consola solo salen hacia Firestore
    monto, moneda, fecha/hora, referencia/glosa y un hash de deduplicación.
    Nunca saldos de cuenta, nombres de terceros ajenos al cobro, ni capturas de
-   pantalla de la consola.
+   pantalla de la consola. **Excepción decidida por Andres (2026-12-07):** el
+   `originName` (nombre de quien paga) que trae el aviso del BNB se guarda como
+   referencia para el tenant dueño del cobro y para el operador. Nunca va a logs
+   ni a analítica, no es prueba de pago y no se usa para conciliar.
 5. **Montos en centavos enteros (BOB).** Nunca float, nunca string con coma.
 6. **Todo QR tiene vencimiento explícito.** Nunca se envía un QR vencido. La
    renovación crea una **versión nueva** del QR sobre el mismo cobro

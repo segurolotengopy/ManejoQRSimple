@@ -4,7 +4,11 @@
 > trabajo y antes de cualquier pausa. Al retomar, leer esto primero.
 > Nunca contiene secretos — solo estado, decisiones y próximos pasos.
 
-**Última actualización:** 2026-12-07, «Análisis BNB»: Andres se reunió con el BNB: piden la URL del webhook y **en su ambiente de pruebas no hay pagos**, así que la prueba va directo a producción. El webhook es un servicio nuestro que no existe todavía. Segunda batería de preguntas (25) en `docs/Integraciones/bnb/04-preguntas-segunda-ronda.md`, sin enviar. **Decidido: el BNB entra al webhook por filtrado de IP** (plan en `05-plan-webhook.md`, nada desplegado). Antes, 2026-11-23, sesión «Análisis BNB»: Andres entregó la especificación oficial
+**Última actualización:** 2026-12-07, webhook BNB, bloque 1 (rama `feat/bnb-aviso`, local, sin PR): código y
+pruebas de `@mqs/bnb-aviso`, que recibe el aviso y lo guarda en `avisosBnb` sin tocar cobros. **Nada desplegado.**
+Falta la revisión de `security-auditor` y lo pendiente antes de desplegar (`packages/bnb-aviso/README.md`).
+
+Antes, el mismo día, «Análisis BNB»: Andres se reunió con el BNB: piden la URL del webhook y **en su ambiente de pruebas no hay pagos**, así que la prueba va directo a producción. El webhook es un servicio nuestro que no existe todavía. Segunda batería de preguntas (25) en `docs/Integraciones/bnb/04-preguntas-segunda-ronda.md`, sin enviar. **Decidido: el BNB entra al webhook por filtrado de IP** (plan en `05-plan-webhook.md`, nada desplegado). Antes, 2026-11-23, sesión «Análisis BNB»: Andres entregó la especificación oficial
 «Medio de Pago QR / Notificación V2» del BNB. Hay generación de QR, estado, lista por fecha,
 **anulación** y **notificación de pago**; encaja como segundo riel (`bnb-gateway`, `api-bnb`,
 `watcher-bnb`). Brechas críticas: el estado no trae monto ni fecha de pago, la lista es por fecha

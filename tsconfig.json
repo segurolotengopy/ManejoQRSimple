@@ -16,6 +16,7 @@
     { "path": "packages/composicion" },
     { "path": "packages/baneco-satelite" },
     { "path": "packages/avisos-consumidor" },
+    { "path": "packages/bnb-aviso" },
     { "path": "tools/baneco-b0" },
     { "path": "tools/cuentas" },
     { "path": "tools/demo-local" }

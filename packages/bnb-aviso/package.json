@@ -1,0 +1,28 @@
+{
+  "name": "@mqs/bnb-aviso",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Receptor aislado del aviso de pago del BNB. Guarda el aviso y nada más: no confirma ni cambia cobros.",
+  "main": "./dist/funcion.js",
+  "types": "./dist/funcion.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/funcion.d.ts",
+      "import": "./dist/funcion.js"
+    }
+  },
+  "files": [
+    "dist",
+    "config"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "firebase-admin": "14.5.0",
+    "firebase-functions": "7.4.0",
+    "zod": "4.6.7"
+  }
+}

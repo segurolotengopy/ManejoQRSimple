@@ -957,3 +957,16 @@ describe('un detector simulado no confirma un QR del banco (regla #1)', () => {
     expect(esExito(pendientes) && pendientes.valor).toBe(0);
   });
 });
+
+describe('emitirQr pide al proveedor el origen de su riel', () => {
+  it.each([
+    ['baneco', 'api-baneco'],
+    ['bnb', 'api-bnb'],
+  ] as const)('un cobro %s pide %s', async (proveedor, origen) => {
+    const qr = new QrContado(() => T0);
+    const espia = vi.spyOn(qr, 'emitir');
+    const { deps } = armar(qr);
+    await emitirQr(deps, unCobro({ proveedor, montoCentavos: bs(MONTO) }), VENCE, T0);
+    expect(espia).toHaveBeenCalledWith(expect.objectContaining({ origenEsperado: origen }));
+  });
+});

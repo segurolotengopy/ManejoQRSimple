@@ -18,6 +18,7 @@ import {
   exito,
   fallo,
   ORIGENES_QR,
+  PROVEEDORES,
   type Cobro,
   type EstadoCobro,
   type OrigenQr,
@@ -63,7 +64,7 @@ const consumidorDoc = z.object({
 });
 
 const cobroDoc = z.object({
-  proveedor: z.enum(['baneco', 'yape']),
+  proveedor: z.enum(PROVEEDORES),
   // Obligatorio a propósito: un documento sin cuenta de cobro no se lee como
   // «sin cuenta», falla fuerte (`DOCUMENTO_INVALIDO`). Los anteriores a este
   // campo se atribuyen una sola vez con `atribuirCuentaALoAnterior`.

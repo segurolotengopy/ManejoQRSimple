@@ -250,6 +250,7 @@ describe('el riel de la detección corresponde al QR (regla #1)', () => {
       ['scraper-yape', 'carga-manual'],
       ['scraper-yape', 'consola-asistida'],
       ['watcher-simulado', 'simulado'],
+      ['watcher-bnb', 'api-bnb'],
     ]);
   });
 

@@ -203,7 +203,7 @@ es tuya y no tenés que guardar nuestro id si no querés.
 - `pago` es `null` mientras el cobro no esté `CONFIRMADO`.
 - `ocurridoEn` es cuándo lo dice el banco; `confirmadoEn`, cuándo lo dio por
   bueno este sistema. En la prueba en producción la diferencia fue de segundos.
-- `riel`: `api-baneco` (la consulta autenticada a la API del banco),
+- `riel`: `api-baneco` o `api-bnb` (la consulta autenticada a la API de ese banco),
   `scraping-yape` (el riel diferido) o `simulado` (solo en el demo: un cobro cuyo QR y
   cuyo detector son simulados; nunca aparece contra el banco real). `null` si la
   evidencia no lo registra.

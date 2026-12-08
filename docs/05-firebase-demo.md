@@ -39,6 +39,8 @@ abonosSinConciliar/{clave}       pagos que el cierre diario no pudo atar a un co
                                  (id = clave del banco codificada; se cierran, no se borran);
                                  cuentaCobro = la cuenta del satélite que lo leyó
 comprobantes/{messageId}         entradas del webhook (dedup por id de doc)
+avisosBnb/{QRId}_{VoucherId}     avisos de pago del BNB tal como llegan (@mqs/bnb-aviso):
+                                 solo se crean; ninguno confirma un cobro
 ```
 
 `cuentaCobro` es obligatorio al leer: un documento sin él falla fuerte, y la API

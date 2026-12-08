@@ -19,6 +19,7 @@ import type { OrigenDeteccion } from '../conciliacion/deteccion.js';
  */
 const RIEL_PUBLICO: Readonly<Record<OrigenDeteccion, string>> = {
   'watcher-baneco': 'api-baneco',
+  'watcher-bnb': 'api-bnb',
   'scraper-yape': 'scraping-yape',
   'watcher-simulado': 'simulado',
 };

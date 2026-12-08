@@ -8,7 +8,7 @@ describe('@mqs/qr-core', () => {
   });
 
   it('contempla los proveedores del diseño multi-proveedor (D1)', () => {
-    expect(PROVEEDORES).toEqual(['baneco', 'yape']);
+    expect(PROVEEDORES).toEqual(['baneco', 'yape', 'bnb']);
   });
 
   it('deriva el tipo Proveedor de la lista, sin duplicar la fuente', () => {

@@ -509,7 +509,8 @@ function solicitudDeEjemplo(): SolicitudQr {
   return {
     cobroId: 'cobro-contrato',
     montoCentavos: 12_345 as SolicitudQr['montoCentavos'],
-    venceEn: new Date(INSTANTE_DE_CONTRATO.getTime() + 72 * 3_600_000),
+    // 24 h: la vigencia máxima del proveedor más restrictivo (BNB).
+    venceEn: new Date(INSTANTE_DE_CONTRATO.getTime() + 24 * 3_600_000),
     concepto: 'Caso de contrato',
     qrVersion: 1,
     origenEsperado: 'api-baneco',

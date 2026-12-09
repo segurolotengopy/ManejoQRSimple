@@ -31,6 +31,7 @@ de memoria si pasó tiempo desde la última lectura.
 | `docs/07-plan-fases.md` | Fases del proyecto y criterios de salida de cada una. |
 | `docs/10-contrato-consumidores.md` | Contrato para otros productos (`/api/v1/…`): crear un cobro, saber si se pagó y anularlo, sin conocer el banco. **Ninguna de sus operaciones confirma un pago, y esa ausencia es el contrato.** |
 | `docs/Integraciones/baneco/` | Integración con Banco Económico (**línea principal** desde 2026-08-27): análisis del módulo, preguntas al banco y sus respuestas, manual saneado. La espec. oficial "Api Market v1.3.0" gobierna y vive en `privado-no-gh/` (git-ignored). |
+| `docs/Integraciones/bnb/` | Banco Nacional de Bolivia, **segundo riel**: especificación analizada, preguntas, plan del webhook y del gateway. El PDF del banco no se sube al repo. |
 | `docs/ESTADO.md` | Bitácora de avance. **Leerla al empezar y actualizarla al cerrar cada sesión.** |
 
 La documentación técnica de proveedores externos (BCP, BCB, Meta) va en
@@ -80,6 +81,9 @@ packages/qr-core/         Dominio puro. NO importa nada. Cobros, QRs, máquina
 packages/baneco-gateway/  Adaptador de la API oficial de Banco Económico
                           (QrProvider + PaymentWatcher). Único paquete que
                           conoce esa API. Corre como satélite (ADR-006).
+packages/bnb-gateway/     Adaptador de la API del Banco Nacional de Bolivia
+                          (QrProvider + PaymentWatcher). Único paquete que
+                          llama a esa API. Todavía sin cablear en composicion.
 packages/bnb-aviso/       Receptor del aviso de pago del BNB (Cloud Function).
                           Solo guarda el aviso; nunca cambia un cobro.
 packages/yape-scraper/    Adaptador Playwright de la consola Yape BCP.
@@ -137,6 +141,9 @@ El código debe hacerlas **imposibles de violar**, no solo evitarlas.
    es un acelerador y va firmado, pero tampoco es la fuente de verdad: si se
    pierde, `estadoCobro` lleva al mismo resultado, y por eso perder un aviso
    es tolerable y avisar un pago que no se registró no lo es.
+1quater. **BNB-1 — el aviso `ReceiveNotification` del BNB tampoco confirma.**
+   Llega sin firma: es un disparador de verificación. Solo `getQRStatusAsync` y la
+   lista de QR generados, consultas salientes autenticadas, transicionan un cobro.
 2. **Credenciales bancarias: nunca.** Ni en el repo, ni en `.env`, ni en logs, ni
    en Firestore, ni en tests. El login en la consola lo hace el dueño a mano; el
    scraper solo reutiliza el `storageState` de Playwright, que vive **fuera del

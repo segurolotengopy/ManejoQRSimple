@@ -12,6 +12,7 @@
     "paths": {
       "@mqs/qr-core": ["packages/qr-core/src/index.ts"],
       "@mqs/baneco-gateway": ["packages/baneco-gateway/src/index.ts"],
+      "@mqs/bnb-gateway": ["packages/bnb-gateway/src/index.ts"],
       "@mqs/firestore-store": ["packages/firestore-store/src/index.ts"],
       "@mqs/composicion": ["packages/composicion/src/index.ts"],
       "@mqs/baneco-satelite": ["packages/baneco-satelite/src/index.ts"],

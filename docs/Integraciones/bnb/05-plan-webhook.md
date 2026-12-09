@@ -74,7 +74,8 @@ pregunta 3.
 
 - Mismo proyecto `manejoqrsimple`. Hoy no tiene base de datos, funciones ni facturación
   (Baneco corre en la computadora del dueño). La base que se cree servirá a ambos rieles.
-- Región **`us-central1`** (la base no se puede mover después).
+- Región **`us-east1`**, preferencia de Andres (corregida el 2026-12-09; antes se había propuesto
+  us-central1). La base no se puede mover después.
 - El receptor es un paquete aislado, `bnb-aviso`; se ajusta la regla de dependencias de
   `CLAUDE.md` en su PR.
 - La ruta lleva el secreto: se excluyen los registros de solicitudes de la función.

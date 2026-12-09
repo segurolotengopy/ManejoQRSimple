@@ -21,7 +21,7 @@ const solicitud = {
 
 describe('función bnbAviso', () => {
   it('queda declarada con los límites acordados', () => {
-    expect(REGION).toBe('us-central1');
+    expect(REGION).toBe('us-east1');
     expect(bnbAviso.__endpoint).toMatchObject({
       platform: 'gcfv2',
       region: [REGION],

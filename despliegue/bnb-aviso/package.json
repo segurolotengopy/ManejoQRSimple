@@ -1,0 +1,14 @@
+{
+  "name": "bnb-aviso-despliegue",
+  "private": true,
+  "type": "module",
+  "main": "dist/funcion.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "14.5.0",
+    "firebase-functions": "7.4.0",
+    "zod": "4.6.7"
+  }
+}

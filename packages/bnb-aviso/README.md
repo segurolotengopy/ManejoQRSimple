@@ -28,16 +28,15 @@ En el registro solo salen `resultado`, y según el caso `qrId`, o `motivo` e
 - Secreto `BNB_AVISO_SECRETO_RUTA`: `^[A-Za-z0-9_-]{43,128}$`, sin salto de línea
   final. Sin un valor válido no entra nadie.
 
-## Pendiente antes de desplegar
+## Publicación
 
-- Confirmar `REGION` (`src/funcion.ts`).
-- Comprobar `SALTOS_DE_CONFIANZA = 1` contra un `X-Forwarded-For` real.
-- `functions-framework`, que ejecuta la función en la nube, lee el JSON **antes**
-  de llamar a este código: un JSON mal formado con `Content-Type` JSON recibe su
-  400, sin pasar por los controles de IP ni de secreto. No llega al almacén, pero
-  no es el 404 sin cuerpo. Hay que ver qué devuelve y qué registra.
-- Declarar en `firebase.json` el origen y el entorno de Node de la función.
-- Cargar las IP del banco y crear el secreto.
+Cómo se publica, quién autoriza y cómo se deshace: `docs/05-firebase-demo.md §6`.
+Pendiente:
+
+- Preparar el proyecto en Google (facturación, base, identidades) y publicar.
+- Tras publicar, comprobar `SALTOS_DE_CONFIANZA = 1` contra un `X-Forwarded-For`
+  real. La ruta exacta solo se confirma con el primer aviso aceptado.
+- Crear el secreto (workflow) y, cuando responda el banco, cargar sus IP.
 
 ## Límite aceptado: el framework lee el cuerpo antes que este código
 
@@ -55,5 +54,6 @@ servicio propio en Cloud Run.
 
 ## Pendientes anotados de la revisión (no bloquean)
 
-- Ninguna prueba comprueba que `config/ips-bnb.json` se encuentre desde `dist/` tras el build.
+- Ninguna prueba de CI comprueba que `config/ips-bnb.json` se encuentre desde `dist/` tras el
+  build (el workflow de publicación sí lo comprueba).
 - Un error al leer el secreto o al abrir Firestore respondería 500, no 404 ni 503.

@@ -11,8 +11,8 @@ import { cargarFiltroDeIps } from './ips.js';
 import { crearReceptor, type Receptor } from './receptor.js';
 import type { EventoDeRegistro } from './tipos.js';
 
-// Confirmada por Andres: us-central1, igual que Firestore.
-export const REGION = 'us-central1';
+// Preferencia de Andres: us-east1, igual que Firestore.
+export const REGION = 'us-east1';
 
 // Cuenta propia: solo Firestore y su secreto, nunca la de Compute por defecto.
 export const CUENTA_DE_EJECUCION = 'bnb-aviso-run@manejoqrsimple.iam.gserviceaccount.com';

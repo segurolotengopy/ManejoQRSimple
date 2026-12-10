@@ -117,9 +117,9 @@ tiene `prevent_self_review`). Sin el botón de esa ejecución no se aprueba.
 | `despliegue/bnb-aviso/` | Lo que se sube: `package.json` y lockfile propios; `dist/` y `config/` los copia el workflow |
 | `despliegue/herramientas/` | `firebase-tools` fijado por lockfile |
 
-Proyecto `manejoqrsimple`, base y función en `us-central1`. El dueño copia la URL
+Proyecto `manejoqrsimple`, base y función en `us-east1`. El dueño copia la URL
 completa desde la consola de Secret Manager (`BNB_AVISO_URL_BANCO`) para
-mandarla al banco: es `https://bnbaviso-<número>.us-central1.run.app/<clave>/ReceiveNotification`.
+mandarla al banco: es `https://bnbaviso-<número>.us-east1.run.app/<clave>/ReceiveNotification`.
 
 Como la ruta lleva la clave, **antes de publicar** se excluyen del sink
 `_Default` los registros de pedidos del servicio `bnbaviso`

@@ -51,12 +51,13 @@ export function leerConfigBnb(
 
   const url = requerida('BASE_URL');
   if (!url.ok) return url;
-  const base = validarUrl(url.valor);
+  const base = validarUrl(url.valor, ambiente);
   if (base === null) {
     return fallo({
       tipo: 'VARIABLE_INVALIDA',
       variable: `${prefijo}BASE_URL`,
-      motivo: 'debe ser https (http solo en localhost), sin usuario, clave, query ni fragmento',
+      motivo:
+        'debe ser https (http solo en localhost o con BNB_ENV=test), sin usuario, clave, query ni fragmento',
     });
   }
 
@@ -73,7 +74,7 @@ export function leerConfigBnb(
   });
 }
 
-function validarUrl(texto: string): string | null {
+function validarUrl(texto: string, ambiente: AmbienteBnb): string | null {
   let url: URL;
   try {
     url = new URL(texto);
@@ -81,7 +82,9 @@ function validarUrl(texto: string): string | null {
     return null;
   }
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  const protocoloValido = url.protocol === 'https:' || (local && url.protocol === 'http:');
+  // El ambiente de TEST del BNB solo documenta http; producción exige https sin excepción.
+  const httpAdmitido = local || ambiente === 'test';
+  const protocoloValido = url.protocol === 'https:' || (httpAdmitido && url.protocol === 'http:');
   if (!protocoloValido || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
     return null;
   }

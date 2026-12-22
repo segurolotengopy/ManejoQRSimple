@@ -43,6 +43,10 @@ pago real**, antes de cobrar a clientes.
 - Probar si la app deja cambiar el monto.
 - Gasto máximo con los topes por defecto: Bs 10. Comisiones del banco: desconocidas.
 
+## Riesgo: http en el ambiente de test
+
+El ambiente de TEST del BNB solo documenta `http://test.bnb.com.bo`: con `BNB_ENV=test` se admite http (cualquier host), y las credenciales y el token viajan sin cifrar; se pidió HTTPS al banco. En `prod` se exige https sin excepción.
+
 ## Decisiones pendientes
 
 Vigencia de 24 h en producción; rieles uno después del otro o a la vez (a la vez exige puertos y

@@ -11,7 +11,7 @@
  *
  * `BANECO_PROD_BASE_URL` **no** está: la URL del API Gateway es del banco, no
  * de cada cuenta, y vive en `baneco-gateway/src/config.ts`. Se puede poner
- * igual en el archivo, y manda sobre el valor por defecto, pero no hace falta.
+ * igual en el archivo, pero solo cambia la ruta: el host está fijo en el código.
  */
 export const VARIABLES = [
   'BANECO_PROD_USERNAME',
@@ -65,7 +65,7 @@ export function plantilla(alias: string): string {
     '# PRUEBA_MONTO_CENTAVOS=100',
     '# PRUEBA_MAX_QRS=10',
     '',
-    '# Solo si el banco mueve su API Gateway; si no, dejalo comentado:',
+    '# Solo si el banco cambia la ruta de su API Gateway (el host está fijo en el código); si no, déjalo comentado:',
     '# BANECO_PROD_BASE_URL=',
     '',
   ].join('\n');

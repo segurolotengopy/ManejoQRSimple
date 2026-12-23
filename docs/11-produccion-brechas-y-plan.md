@@ -22,7 +22,7 @@
 > del demo son de origen `simulado`), el origen de lo que se lee en `abonos/*` lo fija el adaptador, y
 > la base marcada de la prueba solo la usan los procesos de la prueba real (ESTADO, «Hecho», y
 > `docs/06` T1 y T11). `MODO_PRUEBA_PRODUCCION=1` pasó a exigir `BANECO_ENV=prod` y los dos adaptadores
-> `baneco`. Queda pendiente 4B3.
+> `baneco`. Quedaba pendiente 4B3, que se cerró después (y 4B3-bis el 2026-12-23, PR #124).
 >
 > **Límites conocidos de 4B2 (residuales, junto a 4B2-bis).**
 > (1) El filtro de riel de la revisión manual compara contra el **QR vigente** del cobro, no contra el

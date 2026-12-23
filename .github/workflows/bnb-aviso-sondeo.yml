@@ -28,7 +28,9 @@ jobs:
           PING: ${{ secrets.BNB_SONDEO_PING_GITHUB }}
         run: |
           set -uo pipefail
-          [ -n "$URL" ] && [ -n "$PING" ] || { echo "::error::faltan los secretos del sondeo"; exit 1; }
+          if [ -z "$URL" ] || [ -z "$PING" ]; then
+            echo "::error::faltan los secretos del sondeo"; exit 1
+          fi
           echo "::add-mask::$URL"
           echo "::add-mask::$PING"
           # Sin -S ni -v: ningún mensaje de curl puede traer la URL al log.

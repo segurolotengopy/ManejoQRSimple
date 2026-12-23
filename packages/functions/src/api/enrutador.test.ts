@@ -632,6 +632,7 @@ describe('prueba controlada en producción', () => {
   it('un rechazo del banco trae el detalle técnico para diagnosticar', async () => {
     const base = armar();
     const rechaza: QrProvider = {
+      origen: 'api-baneco',
       emitir: () =>
         Promise.resolve(
           fallo({

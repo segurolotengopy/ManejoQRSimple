@@ -625,6 +625,7 @@ describe('lo que el contrato no filtra hacia afuera', () => {
     // contrato se vendió como "sin conocer nada del banco" (docs/10 §7).
     const base = armar();
     const rechaza: QrProvider = {
+      origen: 'api-baneco',
       emitir: () =>
         Promise.resolve(
           fallo({

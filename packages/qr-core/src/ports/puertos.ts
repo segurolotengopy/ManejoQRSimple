@@ -61,6 +61,8 @@ export type SolicitudQr = {
  * genera el dueño (docs/03 §5).
  */
 export interface QrProvider {
+  /** Riel de los QR que emite y puede anular; fijo por adaptador, nunca copiado de la solicitud. */
+  readonly origen: OrigenQr;
   emitir(solicitud: SolicitudQr): Promise<Resultado<QrEmitido, ErrorPuerto>>;
   /** Anula el QR en el proveedor. Debe ser idempotente ante doble llamada. */
   anular(referenciaProveedor: string): Promise<Resultado<void, ErrorPuerto>>;

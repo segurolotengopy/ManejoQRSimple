@@ -60,6 +60,19 @@ export const CASOS_QR_PROVIDER: ReadonlyArray<CasoDeContrato<QrProvider>> = [
     },
   },
   {
+    nombre: 'el QR emitido lleva el origen que declara el proveedor',
+    ejecutar: async (proveedor) => {
+      // Aunque la solicitud pida otro origen, manda el del adaptador: es fijo
+      // por riel y es lo que la constancia de anulación compara.
+      const otro = proveedor.origen === 'carga-manual' ? 'consola-asistida' : 'carga-manual';
+      const qr = exigirExito(
+        await proveedor.emitir({ ...solicitudDeEjemplo(), origenEsperado: otro }),
+        'emitir',
+      );
+      afirmar(qr.origen === proveedor.origen, 'el origen del QR es el que declara el proveedor');
+    },
+  },
+  {
     nombre: 'anular dos veces el mismo QR es idempotente',
     ejecutar: async (proveedor) => {
       const qr = exigirExito(await proveedor.emitir(solicitudDeEjemplo()), 'emitir');

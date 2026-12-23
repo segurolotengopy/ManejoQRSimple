@@ -40,6 +40,8 @@ import { ESTADO_QR, LIMITES, type PagoQr } from './schemas.js';
 export type AlmacenImagenQr = (qrId: string, pngBase64: string) => Promise<string | null>;
 
 export class QrProviderBaneco implements QrProvider {
+  readonly origen = 'api-baneco' as const;
+
   constructor(
     private readonly config: ConfigBaneco,
     private readonly cliente: ClienteBaneco,
@@ -90,7 +92,7 @@ export class QrProviderBaneco implements QrProvider {
       referenciaProveedor: respuesta.valor.qrId,
       emitidoEn,
       venceEn: solicitud.venceEn,
-      origen: 'api-baneco',
+      origen: this.origen,
       imagenRef,
       hashImagen,
     });

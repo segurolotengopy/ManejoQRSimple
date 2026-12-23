@@ -40,6 +40,16 @@ describe('selección por variable de entorno', () => {
     }
   });
 
+  it.each(['mock', 'simulado'])('QR_PROVIDER=%s declara el riel simulado', (modo) => {
+    const r = armar({ QR_PROVIDER: modo });
+    expect(esExito(r) && r.valor.deps.qr.origen).toBe('simulado');
+  });
+
+  it('QR_PROVIDER=baneco declara el riel api-baneco', () => {
+    const r = armar({ ...ENTORNO_BANECO, QR_PROVIDER: 'baneco', PAYMENT_WATCHER: 'baneco' });
+    expect(esExito(r) && r.valor.deps.qr.origen).toBe('api-baneco');
+  });
+
   it('permite combinar: QR de mock, watcher del banco', () => {
     // Útil para probar la detección real sin emitir QRs de verdad.
     const r = armar({ ...ENTORNO_BANECO, QR_PROVIDER: 'mock', PAYMENT_WATCHER: 'baneco' });

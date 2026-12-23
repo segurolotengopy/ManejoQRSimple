@@ -10,6 +10,7 @@ import {
   MessagingProviderEnMemoria,
   PaymentWatcherEnMemoria,
   QrProviderEnMemoria,
+  QrProviderSimulado,
   AvisosEnMemoria,
 } from '../ports/mocks.js';
 import type { ErrorPuerto, EvidenceStore, SolicitudQr } from '../ports/puertos.js';
@@ -968,5 +969,43 @@ describe('emitirQr pide al proveedor el origen de su riel', () => {
     const { deps } = armar(qr);
     await emitirQr(deps, unCobro({ proveedor, montoCentavos: bs(MONTO) }), VENCE, T0);
     expect(espia).toHaveBeenCalledWith(expect.objectContaining({ origenEsperado: origen }));
+  });
+});
+
+describe('la constancia de anulación es del riel del QR', () => {
+  // Un QR del banco (`api-baneco`) cuya referencia, por casualidad o por
+  // diseño, empieza con `mock-qr-`: el filtro por prefijo del simulado la
+  // dejaría pasar. Lo que lo frena es que el proveedor es de otro riel.
+  async function conProveedorDeOtroRiel() {
+    const real = armar();
+    const cobro = await hastaEnviado(real.deps);
+    expect(cobro.qrVigente?.origen).toBe('api-baneco');
+    expect(cobro.qrVigente?.referenciaProveedor).toBe(REFERENCIA);
+    const simulado = new QrProviderSimulado(() => T0);
+    return { cobro, simulado, cobros: real.cobros, deps: { ...real.deps, qr: simulado } };
+  }
+
+  it('anular() no anula ni cambia el cobro', async () => {
+    const { cobro, simulado, cobros, deps } = await conProveedorDeOtroRiel();
+
+    const r = await anular(deps, cobro, 'x', enMinutos(10));
+    expect(!esExito(r) && r.error).toMatchObject({
+      tipo: 'TRANSICION',
+      error: { tipo: 'ANULACION_DE_OTRO_RIEL', origenQr: 'api-baneco', origenAnulacion: 'simulado' },
+    });
+    expect(await estadoGuardado(cobros)).toBe('ENVIADO');
+    expect(simulado.estaAnulado(REFERENCIA)).toBe(false);
+  });
+
+  it('vigilar() vencido no vence el cobro', async () => {
+    const { cobro, simulado, cobros, deps } = await conProveedorDeOtroRiel();
+
+    const r = await vigilar(deps, cobro, TRAS_VENCER);
+    expect(!esExito(r) && r.error).toMatchObject({
+      tipo: 'TRANSICION',
+      error: { tipo: 'ANULACION_DE_OTRO_RIEL' },
+    });
+    expect(await estadoGuardado(cobros)).toBe('ENVIADO');
+    expect(simulado.estaAnulado(REFERENCIA)).toBe(false);
   });
 });

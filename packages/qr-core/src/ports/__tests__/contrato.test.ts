@@ -13,6 +13,7 @@ import {
   CASOS_ABONOS_SIN_CONCILIAR,
   CASOS_AVISOS,
   CASOS_COBRO_REPOSITORY,
+  CASOS_CUPO,
   CASOS_EVIDENCE_STORE,
   CASOS_PAYMENT_WATCHER,
   CASOS_QR_PROVIDER,
@@ -22,6 +23,7 @@ import {
   AbonosSinConciliarEnMemoria,
   AvisosEnMemoria,
   CobroRepositoryEnMemoria,
+  CupoEnMemoria,
   EvidenceStoreEnMemoria,
   PaymentWatcherEnMemoria,
   QrProviderEnMemoria,
@@ -109,6 +111,12 @@ describe('contrato de AbonosSinConciliarStore', () => {
 describe('contrato de AvisosStore', () => {
   it.each(CASOS_AVISOS)('$nombre', async ({ ejecutar }) => {
     await expect(ejecutar(new AvisosEnMemoria())).resolves.toBeUndefined();
+  });
+});
+
+describe('contrato de CupoStore', () => {
+  it.each(CASOS_CUPO)('$nombre', async ({ ejecutar }) => {
+    await expect(ejecutar(new CupoEnMemoria())).resolves.toBeUndefined();
   });
 });
 

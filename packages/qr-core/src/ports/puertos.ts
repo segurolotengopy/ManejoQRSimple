@@ -281,3 +281,27 @@ export interface AbonosSinConciliarStore {
     resolucion: ResolucionAbono,
   ): Promise<Resultado<AbonoSinConciliar | null, ErrorPuerto>>;
 }
+
+/**
+ * Cupo de QRs por consumidor y ventana (docs/11 §4E).
+ *
+ * El contador es **compartido**: reiniciar la API o tener varias instancias no
+ * lo reinicia ni lo duplica. Quien lo usa **falla cerrado**: un fallo del
+ * contador jamás equivale a «hay cupo», porque cada QR de más queda pagable
+ * hasta la medianoche (T14).
+ */
+export interface CupoStore {
+  /**
+   * Intenta gastar un cupo de `clave` dentro de la ventana de `ventanaMs`.
+   *
+   * `true`: estaba dentro del cupo y quedó anotado. `false`: agotado, sin
+   * anotar (el rechazado no extiende el castigo). Un fallo es un `Fallo`,
+   * nunca `true`.
+   */
+  consumir(
+    clave: string,
+    ahora: Date,
+    ventanaMs: number,
+    maximo: number,
+  ): Promise<Resultado<boolean, ErrorPuerto>>;
+}

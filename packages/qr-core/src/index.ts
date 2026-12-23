@@ -207,11 +207,15 @@ export {
   type SolicitudCobroConsumidor,
 } from './casos-uso/consumidores.js';
 
+// Cupo por consumidor: la regla de la ventana, común al mock y a Firestore
+export { aplicarCupo, type DecisionDeCupo } from './cupo/ventana.js';
+
 // Puertos y sus tests de contrato compartidos
 export type {
   AbonosSinConciliarStore,
   AvisosStore,
   CobroRepository,
+  CupoStore,
   ErrorPuerto,
   EvidenceStore,
   MessagingProvider,
@@ -225,6 +229,7 @@ export {
   CASOS_ABONOS_SIN_CONCILIAR,
   CASOS_AVISOS,
   CASOS_COBRO_REPOSITORY,
+  CASOS_CUPO,
   CASOS_EVIDENCE_STORE,
   CASOS_PAYMENT_WATCHER,
   CASOS_QR_PROVIDER,
@@ -235,6 +240,7 @@ export {
   AbonosSinConciliarEnMemoria,
   AvisosEnMemoria,
   CobroRepositoryEnMemoria,
+  CupoEnMemoria,
   EvidenceStoreEnMemoria,
   MessagingProviderEnMemoria,
   NotificadorEnMemoria,

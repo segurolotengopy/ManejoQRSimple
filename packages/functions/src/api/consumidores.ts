@@ -189,7 +189,19 @@ export async function crearCobro(
   // Tope por consumidor y por hora. Cada QR emitido queda pagable hasta la
   // medianoche (C4): un bucle con un token filtrado dejaría cientos vivos que
   // no se alcanzan a anular (T10 a escala).
-  if (ctx.cupoConsumidores !== undefined && !ctx.cupoConsumidores.consumir(propietario.consumidorId, ahora)) {
+  // Falla cerrado: si el contador no responde no se sabe si hay cupo, y pedir
+  // el QR igual sería justo lo que este tope existe para impedir.
+  const cupo = await ctx.cupoConsumidores.consumir(propietario.consumidorId, ahora);
+  if (!esExito(cupo)) {
+    ctx.registro?.agregar(
+      'error',
+      'api',
+      `El contador de cupos falló (${cupo.error.tipo}, ${cupo.error.reintentable ? 'reintentable' : 'no reintentable'}); ` +
+        `no se emitió QR para «${propietario.consumidorId}».`,
+    );
+    return error(503, 'SERVICIO_NO_DISPONIBLE', 'Un servicio externo no respondió. Reintentá.');
+  }
+  if (!cupo.valor) {
     return error(
       429,
       'CUPO_POR_HORA_AGOTADO',

@@ -19,6 +19,7 @@ import type {
   AbonosSinConciliarStore,
   AvisosStore,
   CobroRepository,
+  CupoStore,
   ErrorPuerto,
   EvidenceStore,
   PaymentWatcher,
@@ -515,6 +516,68 @@ function abonoSinConciliarDeEjemplo(idDeduplicacion: string): AbonoSinConciliar 
     resolucion: null,
   };
 }
+
+export const CASOS_CUPO: ReadonlyArray<CasoDeContrato<CupoStore>> = [
+  {
+    nombre: 'admite exactamente el máximo y rechaza el siguiente',
+    ejecutar: async (store) => {
+      const clave = 'contrato-cupo-maximo';
+      for (let i = 0; i < 3; i += 1) {
+        const dentro = exigirExito(
+          await store.consumir(clave, new Date(INSTANTE_DE_CONTRATO.getTime() + i), 3_600_000, 3),
+          'consumir',
+        );
+        afirmar(dentro, `el pedido ${String(i + 1)} de 3 tiene que entrar`);
+      }
+      const cuarto = exigirExito(
+        await store.consumir(clave, new Date(INSTANTE_DE_CONTRATO.getTime() + 10), 3_600_000, 3),
+        'consumir el cuarto',
+      );
+      afirmar(!cuarto, 'el pedido por encima del máximo tiene que rechazarse');
+    },
+  },
+  {
+    nombre: 'los rechazados no extienden el castigo: al vencer la primera marca vuelve a entrar',
+    ejecutar: async (store) => {
+      const clave = 'contrato-cupo-castigo';
+      const t0 = INSTANTE_DE_CONTRATO.getTime();
+      const ventana = 1_000;
+      exigirExito(await store.consumir(clave, new Date(t0), ventana, 2), 'primero');
+      exigirExito(await store.consumir(clave, new Date(t0 + 100), ventana, 2), 'segundo');
+      // Insistir en bucle mientras está agotado no puede anotar nada.
+      for (let i = 0; i < 5; i += 1) {
+        const rechazado = exigirExito(
+          await store.consumir(clave, new Date(t0 + 200 + i), ventana, 2),
+          'insistir',
+        );
+        afirmar(!rechazado, 'agotado, el pedido se rechaza');
+      }
+      const vencida = exigirExito(
+        await store.consumir(clave, new Date(t0 + ventana + 1), ventana, 2),
+        'tras vencer la primera marca',
+      );
+      afirmar(vencida, 'al vencer la primera marca tiene que volver a entrar');
+    },
+  },
+  {
+    nombre: 'las claves son independientes',
+    ejecutar: async (store) => {
+      const ahora = INSTANTE_DE_CONTRATO;
+      const agotada = 'contrato-cupo-independiente-a';
+      exigirExito(await store.consumir(agotada, ahora, 3_600_000, 1), 'gastar el único');
+      const otra = exigirExito(
+        await store.consumir('contrato-cupo-independiente-b', ahora, 3_600_000, 1),
+        'otra clave',
+      );
+      afirmar(otra, 'agotar una clave no toca a las demás');
+      const misma = exigirExito(
+        await store.consumir(agotada, ahora, 3_600_000, 1),
+        'misma clave',
+      );
+      afirmar(!misma, 'la clave agotada sigue agotada');
+    },
+  },
+];
 
 export const INSTANTE_DE_CONTRATO = new Date('2026-08-27T12:00:00.000Z');
 

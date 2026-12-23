@@ -199,6 +199,23 @@ describe('unaPasada()', () => {
     expect(esExito(guardado) && guardado.valor?.estado).toBe('ENVIADO');
   });
 
+  it('un QR de otro riel no se anula con el proveedor Baneco: queda con error y sigue pendiente', async () => {
+    // El cobro se emitió por el BNB: el proveedor Baneco que arma este
+    // satélite no puede anular ese QR, aunque conteste éxito.
+    const { deps, cobros, qr } = armar();
+    const delBnb = unCobro().qrVigente!;
+    await cobros.guardar(unCobro({ qrVigente: { ...delBnb, origen: 'api-bnb' } }));
+
+    const muyTarde = new Date(T0.getTime() + 100 * 3_600_000);
+    const resumen = comoResumen(await unaPasada(deps, CUENTA, muyTarde));
+
+    expect(resumen.vencidos).toEqual([]);
+    expect(resumen.conError.map((e) => e.cobroId)).toEqual(['cobro-1']);
+    expect(qr.estaAnulado('qr-1')).toBe(false);
+    const guardado = await cobros.obtener('cobro-1');
+    expect(esExito(guardado) && guardado.valor?.estado).toBe('ENVIADO');
+  });
+
   it('procesa varios cobros en una pasada', async () => {
     const { deps, cobros, watcher } = armar();
     await cobros.guardar(unCobro({ id: 'a', qrVigente: { ...unCobro().qrVigente!, referenciaProveedor: 'qr-a' } }));

@@ -43,6 +43,15 @@
 > antes de cada operación que escriba y responder 503; falta evaluar el costo en lecturas por
 > petición. Lo respaldan la capa de conciliación (un abono simulado sobre un QR real va a revisión) y
 > el rechazo de `QrProviderSimulado.anular` sobre referencias que no emitió.
+>
+> **4B2-bis (el punto 5, en lo que toca a la anulación) está cerrado.** La constancia de anulación
+> (`QrAnulado`) y el puerto `QrProvider` declaran su riel (`OrigenQr`): un proveedor de otro riel no
+> anula el QR del banco real aunque conteste éxito para la misma referencia. El control es doble:
+> `anularEnProveedor` compara el riel del proveedor con el del QR **antes** de llamar al banco, y la
+> máquina de estados lo compara de nuevo contra el QR vigente del cobro (error
+> `ANULACION_DE_OTRO_RIEL`, que la API traduce a 409). El filtro por prefijo `mock-qr-` del simulado y
+> la comprobación de formato del BNB se conservan como segunda capa. Lo que sigue sin construir es la
+> relectura de la marca de la base en cada petición que escribe.
 
 # Bloque 4 «pase a producción»: análisis de brechas (ManejoQRSimple, 2026-10-01)
 
@@ -199,8 +208,8 @@ El costo es habilitar Blaze, una decisión del dueño (D3). Antes hay que confir
 
 | # | Decisión | Opciones | Recomendación |
 |---|---|---|---|
-| **D1** | Qué significa «el pase a producción» | (a) NovuChat cobrando a sus comercios por el contrato `/api/v1`, sin WhatsApp y sin consola publicada; (b) el dueño cobrando a clientes reales por WhatsApp; (c) las dos cosas. Además: el volumen esperado (cobros por día y pendientes a la vez) y el monto máximo por cobro. | **(a) primero**, con poco volumen y un tope de monto. No depende de Meta ni de WhatsAppModular, el contrato ya está ensayado con plata real (§6) y NovuChat ya está en producción esperando una URL pública (según su ficha). Eso obliga a cambiar el criterio de la Fase 3: «wa-bridge operativo» pasa a aplicar solo a (b). |
-| **D2** | Arquitectura de despliegue | O1 a O5 (§3.1) | **O3** |
+| **D1** | Qué significa «el pase a producción» | (a) NovuChat cobrando a sus comercios por el contrato `/api/v1`, sin WhatsApp y sin consola publicada; (b) el dueño cobrando a clientes reales por WhatsApp; (c) las dos cosas. Además: el volumen esperado (cobros por día y pendientes a la vez) y el monto máximo por cobro. | **(a) primero**, con poco volumen y un tope de monto. No depende de Meta ni de WhatsAppModular, el contrato ya está ensayado con plata real (§6) y NovuChat ya está en producción esperando una URL pública (según su ficha). Eso obliga a cambiar el criterio de la Fase 3: «wa-bridge operativo» pasa a aplicar solo a (b).<br>**Decidida: ver decisión 28 de ESTADO.** |
+| **D2** | Arquitectura de despliegue | O1 a O5 (§3.1) | **O3**<br>**Decidida: ver decisión 29 de ESTADO.** |
 | **D3** | Habilitar el plan Blaze | Contradice la decisión 5 («sin billing mientras se pueda») | **Habilitarlo, con alerta de presupuesto (OPS-03).** O2, O3 y O5 lo exigen, y la API llama al banco. Spark además se rompe con ~17 cobros pendientes (G10). |
 | **D4** | D-D: aislamiento entre cuentas | (i) una base compartida, resolviendo la deuda del bloque 3; (ii) **una base de datos de Firestore por cuenta** dentro del mismo proyecto, con IAM condicionado por base; (iii) un proyecto por cuenta | **(ii).** Mantiene «un proceso por cuenta» (decisión 16 y ADR-010), hace inalcanzable la deuda del bloque 3 y da mínimo privilegio real por cuenta (G12). Hay que verificar cómo declara `firebase.json` las reglas e índices por base antes de construir. |
 | **D5** | La consola | (i) se queda local en la ThinkPad, apuntando a la API pública con un token del dueño de 32 caracteres o más; (ii) se publica en Hosting con Firebase Auth y una lista de UID, lo que exige la **excepción a la regla de dependencias** (§2.4 punto 10); (iii) la superficie del dueño queda detrás de IAP, como un servicio aparte | **(i) en la primera etapa.** Con D1 (a), la consola no necesita estar publicada. |

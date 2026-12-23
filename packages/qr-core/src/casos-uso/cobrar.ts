@@ -883,7 +883,12 @@ async function anularQr(
   ahora: Date,
 ): Promise<Resultado<QrAnulado, ErrorCasoUso>> {
   const anulado = await anularEnProveedor(deps.qr, qr, ahora);
-  return esExito(anulado) ? anulado : fallo(dePuerto(anulado.error));
+  if (esExito(anulado)) {
+    return anulado;
+  }
+  return anulado.error.tipo === 'ANULACION_DE_OTRO_RIEL'
+    ? fallo(deTransicion(anulado.error))
+    : fallo(dePuerto(anulado.error));
 }
 
 /** Lleva a `EN_REVISION` un cobro vencido cuyo QR el banco reporta pagado. */

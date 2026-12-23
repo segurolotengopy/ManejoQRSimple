@@ -337,6 +337,19 @@ Además se cerró **C9: no hay comisión bancaria** (decisión 17).
     real» y no como «los adaptadores simulados no la tocan», porque un proceso `baneco/baneco` de
     certificación sobre esa base también la contaminaría.
 
+28. **Qué significa «producción» (D1, Andres, 2026-12-23, por botón en el chat).** Producción es
+    **NovuChat cobrando a través del contrato `/api/v1`** (`docs/10`), con poco volumen y un tope de
+    monto. Ningún otro consumidor por ahora; el cobro del dueño a clientes por WhatsApp no forma parte de
+    esta primera etapa, así que «wa-bridge operativo» (Fase 3) aplica solo a ese caso. Los topes concretos
+    siguen siendo los de la prueba en producción hasta que Andres los cambie (D8, pendiente). Esta
+    decisión no abre nada: no crea consumidores ni libera la barrera.
+
+29. **Cómo se despliega (D2, Andres, 2026-12-23, por botón en el chat).** Se despliega en **Firebase y
+    Cloud Run del proyecto `manejoqrsimple`** (opción O3 de `docs/11` §3.1; el mismo proyecto ya elegido
+    para el webhook del BNB: Cloud Functions de 2.ª generación, región `us-east1`), con el **plan Blaze y
+    alerta de presupuesto** (D3, pendiente). Cada despliegue, gasto o cobro real sigue pidiendo su propia
+    autorización de Andres. Esta decisión no crea ni despliega nada.
+
 ## Estado actual
 
 **Hito en curso:** Fase 1 — riel Baneco. El sistema completo corre de punta a punta
@@ -894,11 +907,12 @@ PR #67 ya está dentro. Lo que sigue, en orden de importancia.
 
 **Dueño:**
 
-0. **Bloque 4: decidir qué significa «producción» (D1) y cómo se despliega (D2).** Son las que
-   destraban el resto; las demás (D3 a D12) están en `docs/11` §3.3, cada una con su recomendación.
-   Recomendación del análisis: D1 = NovuChat cobrando por el contrato con poco volumen y un tope
-   de monto, y D2 = Cloud Run más Firebase en el proyecto `manejoqrsimple`, lo que exige el plan
-   Blaze (D3). **Gestión con el banco, que hace el dueño:** preguntar si su API de producción filtra por IP de
+0. ~~**Bloque 4: decidir qué significa «producción» (D1) y cómo se despliega (D2).**~~ —
+   **decididas el 2026-12-23:** D1 en la decisión 28 (NovuChat cobrando por el contrato, con poco
+   volumen y un tope de monto) y D2 en la decisión 29 (Cloud Run más Firebase en el proyecto
+   `manejoqrsimple`). **Siguen pendientes D3 a D12** (`docs/11` §3.3, cada una con su recomendación);
+   D3 es el plan Blaze con alerta de presupuesto, que la decisión 29 da por supuesto pero no habilita.
+   **Gestión con el banco, que hace el dueño:** preguntar si su API de producción filtra por IP de
    origen. La llave definitiva ya no se pide: el banco no emite otra (decisión 26). Nada de esto se
    ejecuta ni se crea sin su OK.
 0bis. **Bloque 3, antes de arrancar la API con él** (ya está fusionado):
@@ -982,7 +996,7 @@ PR #67 ya está dentro. Lo que sigue, en orden de importancia.
    `docs/11` §4: el endpoint de salud y la robustez de los procesos, la cuenta obligatoria, el
    registro persistente del cierre, el latido y lease del satélite, el cupo compartido, los tiempos
    límite de dos jobs del CI (PIP-04) y las fixtures reales. Ya están hechos la documentación al día
-   (4A) y la coherencia de adaptadores en la barrera (4B). El resto espera las decisiones D1 a D12.
+   (4A) y la coherencia de adaptadores en la barrera (4B). El resto espera las decisiones D3 a D12 (D1 y D2 están decididas: decisiones 28 y 29).
 4. `wa-bridge`, cuando el dueño decida el punto 1; con él, el aviso por WhatsApp de los casos
    críticos de revisión.
 5. Al desplegar la API en serio, pasar el cupo de QRs por consumidor a un contador compartido

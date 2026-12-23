@@ -37,11 +37,30 @@ export type DepsAviso = Pick<Dependencias, 'cobros' | 'evidencia'> & {
 /** Cuántos avisos se intentan por pasada. Acota el tiempo de una vuelta. */
 export const LIMITE_AVISOS_POR_PASADA = 50;
 
+/**
+ * Cuánto tiempo, como máximo, se sigue **empezando** avisos en una pasada.
+ *
+ * La entrega es secuencial y cada intento puede tardar hasta el tiempo límite
+ * del notificador (10 s). Sin este tope, 50 avisos a un consumidor que no
+ * contesta serían ~8 minutos de pasada, y el satélite no volvería a mirar los
+ * pagos en todo ese rato. Un aviso que no se empieza queda pendiente, intacto,
+ * y entra en la próxima pasada. Se mide entre intentos: uno en curso no se corta.
+ */
+export const PRESUPUESTO_AVISOS_MS = 30_000;
+
 export type ResumenAvisos = {
   readonly intentados: number;
   readonly entregados: readonly string[];
   /** Consumidores sin destino configurado: no hay a quién avisarle, y está bien. */
   readonly sinDestino: readonly string[];
+  /**
+   * Los consumidores de esos avisos, sin repetir. Para poder nombrarlos en el
+   * log: un nombre de variable con un error de tipeo se ve igual que un
+   * consumidor que prefiere consultar, y solo el nombre los distingue.
+   */
+  readonly consumidoresSinDestino: readonly string[];
+  /** Avisos que no se empezaron porque se agotó el presupuesto de tiempo. */
+  readonly pospuestos: number;
   /** El cobro ya no está confirmado o no es de ese consumidor: no se inventa un aviso. */
   readonly inconsistentes: readonly string[];
   /** Fallaron y se reintentan. */
@@ -61,6 +80,9 @@ export async function entregarAvisos(
   deps: DepsAviso,
   ahora: Date,
   limite: number = LIMITE_AVISOS_POR_PASADA,
+  presupuestoMs: number = PRESUPUESTO_AVISOS_MS,
+  /** Milisegundos desde cualquier origen. Se inyecta para probar sin esperar. */
+  reloj: () => number = Date.now,
 ): Promise<Resultado<ResumenAvisos, ErrorCasoUso>> {
   const pendientes = await deps.avisos.listarParaEnviar(ahora, limite);
   if (!esExito(pendientes)) {
@@ -71,8 +93,17 @@ export async function entregarAvisos(
   const sinDestino: string[] = [];
   const inconsistentes: string[] = [];
   const reintentar: string[] = [];
+  const consumidoresSinDestino = new Set<string>();
+  const inicio = reloj();
+  let pospuestos = 0;
 
-  for (const aviso of pendientes.valor) {
+  for (const [indice, aviso] of pendientes.valor.entries()) {
+    // Siempre se intenta el primero: con un presupuesto de cero la pasada igual
+    // avanza, en vez de quedarse mirando la cola sin entregar nada.
+    if (indice > 0 && reloj() - inicio >= presupuestoMs) {
+      pospuestos = pendientes.valor.length - indice;
+      break;
+    }
     const desenlace = await entregarUno(deps, aviso, ahora);
     switch (desenlace) {
       case 'ENTREGADO':
@@ -80,6 +111,7 @@ export async function entregarAvisos(
         break;
       case 'SIN_DESTINO':
         sinDestino.push(aviso.cobroId);
+        consumidoresSinDestino.add(aviso.consumidorId);
         break;
       case 'COBRO_INCONSISTENTE':
         inconsistentes.push(aviso.cobroId);
@@ -92,9 +124,11 @@ export async function entregarAvisos(
 
   const restantes = await deps.avisos.contarPendientes();
   return exito({
-    intentados: pendientes.valor.length,
+    intentados: pendientes.valor.length - pospuestos,
     entregados,
     sinDestino,
+    consumidoresSinDestino: [...consumidoresSinDestino],
+    pospuestos,
     inconsistentes,
     reintentar,
     pendientes: esExito(restantes) ? restantes.valor : -1,
@@ -186,6 +220,7 @@ export function describirAvisos(resumen: ResumenAvisos): string {
     `intentados=${String(resumen.intentados)}`,
     `entregados=${String(resumen.entregados.length)}`,
     `sinDestino=${String(resumen.sinDestino.length)}`,
+    `pospuestos=${String(resumen.pospuestos)}`,
     `reintentar=${String(resumen.reintentar.length)}`,
     `inconsistentes=${String(resumen.inconsistentes.length)}`,
     `pendientes=${String(resumen.pendientes)}`,

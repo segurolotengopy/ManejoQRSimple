@@ -32,13 +32,18 @@ export type ErrorConfig =
   /** El host es el de producción. Solo el host: la URL puede traer usuario y clave. */
   | { readonly tipo: 'URL_DE_PRODUCCION_EN_CERT'; readonly host: string }
   /** En certificación solo se habla con el host de certificación o con uno local. */
-  | { readonly tipo: 'HOST_NO_PERMITIDO_EN_CERT'; readonly host: string };
+  | { readonly tipo: 'HOST_NO_PERMITIDO_EN_CERT'; readonly host: string }
+  /** En producción solo se habla con el host de producción, por `https`. */
+  | { readonly tipo: 'HOST_NO_PERMITIDO_EN_PROD'; readonly host: string };
 
 /**
- * Host de producción. Se usa **solo** para negarse a hablarle desde `cert`.
+ * Host de producción: el único al que `prod` puede hablarle y al que `cert`
+ * se niega.
  *
  * Los hitos B0 y B1 no tocan producción, y un `.env` mal copiado es la forma
- * más fácil de que eso pase sin que nadie se dé cuenta.
+ * más fácil de que eso pase sin que nadie se dé cuenta. En el sentido
+ * contrario, un `BANECO_PROD_BASE_URL` que apunte a otro host mandaría el
+ * usuario, la clave y los QR de producción a un tercero.
  */
 const HOST_PRODUCCION = 'apimkt.baneco.com.bo';
 
@@ -67,13 +72,24 @@ function hostPermitidoEnCert(url: URL): boolean {
 }
 
 /**
+ * ¿Puede `prod` hablarle a este host? Solo el de producción y por `https`: sin
+ * excepción de loopback, porque con credenciales reales no hay banco simulado.
+ * Mismo criterio que `hostPermitidoEnCert`: se compara el `hostname` ya
+ * interpretado por `new URL()`, no un texto que «contenga» el host.
+ */
+function hostPermitidoEnProd(url: URL): boolean {
+  return url.hostname === HOST_PRODUCCION && url.protocol === 'https:';
+}
+
+/**
  * URL de producción del API Gateway de Baneco.
  *
  * Es **del banco, no de cada usuario API** (dato del dueño, 2026-09-18): la
  * misma para toda cuenta de cobro. Por eso vive acá y no en el archivo de
  * credenciales de cada cuenta, que queda solo con lo que sí cambia —usuario,
- * contraseña, llave y cuenta de abono—. `BANECO_PROD_BASE_URL` sigue
- * existiendo para el día en que el banco la mueva.
+ * contraseña, llave y cuenta de abono—. `BANECO_PROD_BASE_URL` solo puede
+ * cambiar la ruta: el host está fijo en `HOST_PRODUCCION`. Si el banco cambia
+ * de host, se cambian `HOST_PRODUCCION` y `URL_PRODUCCION` en un PR.
  */
 export const URL_PRODUCCION = 'https://apimkt.baneco.com.bo/apiGateway';
 
@@ -144,35 +160,37 @@ export function leerConfig(
       : leida;
   if (!esExito(baseUrl)) return baseUrl;
 
-  // Rail de seguridad: en certificación solo se le habla a hosts permitidos.
+  // Rail de seguridad: cada ambiente solo le habla a sus hosts permitidos, y
+  // la URL de producción por defecto pasa por la misma validación.
   // Los errores llevan el host y nunca la URL: puede traer usuario y clave.
-  if (ambiente === 'cert') {
-    let url: URL;
-    try {
-      url = new URL(baseUrl.valor);
-    } catch {
-      return fallo({
-        tipo: 'VARIABLE_INVALIDA',
-        variable: `${prefijo}BASE_URL`,
-        motivo: 'no es una URL válida',
-      });
-    }
-    if (url.hostname === HOST_PRODUCCION) {
-      return fallo({ tipo: 'URL_DE_PRODUCCION_EN_CERT', host: url.hostname });
-    }
+  let url: URL;
+  try {
+    url = new URL(baseUrl.valor);
+  } catch {
+    return fallo({
+      tipo: 'VARIABLE_INVALIDA',
+      variable: `${prefijo}BASE_URL`,
+      motivo: 'no es una URL válida',
+    });
+  }
+  if (ambiente === 'cert' && url.hostname === HOST_PRODUCCION) {
+    return fallo({ tipo: 'URL_DE_PRODUCCION_EN_CERT', host: url.hostname });
+  }
 
-    // Un usuario o una clave dentro de la URL acabarían en los logs y en los
-    // mensajes de B0: la URL base no los lleva.
-    if (url.username !== '' || url.password !== '') {
-      return fallo({
-        tipo: 'VARIABLE_INVALIDA',
-        variable: `${prefijo}BASE_URL`,
-        motivo: 'la URL no puede traer usuario ni clave',
-      });
-    }
-    if (!hostPermitidoEnCert(url)) {
-      return fallo({ tipo: 'HOST_NO_PERMITIDO_EN_CERT', host: url.hostname });
-    }
+  // Un usuario o una clave dentro de la URL acabarían en los logs y en los
+  // mensajes de B0: la URL base no los lleva.
+  if (url.username !== '' || url.password !== '') {
+    return fallo({
+      tipo: 'VARIABLE_INVALIDA',
+      variable: `${prefijo}BASE_URL`,
+      motivo: 'la URL no puede traer usuario ni clave',
+    });
+  }
+  if (ambiente === 'cert' && !hostPermitidoEnCert(url)) {
+    return fallo({ tipo: 'HOST_NO_PERMITIDO_EN_CERT', host: url.hostname });
+  }
+  if (ambiente === 'prod' && !hostPermitidoEnProd(url)) {
+    return fallo({ tipo: 'HOST_NO_PERMITIDO_EN_PROD', host: url.hostname });
   }
 
   const usuario = requerida('USERNAME');

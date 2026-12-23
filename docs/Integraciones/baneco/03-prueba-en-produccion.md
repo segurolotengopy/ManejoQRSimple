@@ -96,8 +96,10 @@ P1–P9 ok; hallazgos en `02-hallazgos-produccion.md`.
 
    **La URL del API Gateway no va en el archivo** (dato del dueño, 2026-09-18): es del
    banco y la misma para toda cuenta de cobro, así que vive en el código
-   (`baneco-gateway/src/config.ts`, `URL_PRODUCCION`). Si algún día el banco la mueve,
-   `BANECO_PROD_BASE_URL` sigue mandando sobre ella. En **certificación** sí hay que
+   (`baneco-gateway/src/config.ts`, `URL_PRODUCCION`). `BANECO_PROD_BASE_URL` puede
+   cambiar la ruta, pero no el host: en producción solo se acepta `https` y
+   `apimkt.baneco.com.bo`, sin usuario ni clave; con otra URL el proceso no arranca y no se
+   envía ninguna credencial. Si el banco cambia de host, se cambia en el código, en un PR. En **certificación** sí hay que
    declarar `BANECO_CERT_BASE_URL`: esa URL cambió de mayúsculas entre documentos
    (`ApiGateway`, verificación V1) y no se adivina. Solo se acepta el host
    `apimktdesa.baneco.com.bo` por `https` (o uno local, para un banco simulado): con otro host,

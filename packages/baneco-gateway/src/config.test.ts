@@ -13,6 +13,14 @@ const ENTORNO_CERT = {
   BANECO_CERT_ACCOUNT_CREDIT: '1234567890',
 } as const;
 
+const ENTORNO_PROD = {
+  BANECO_ENV: 'prod',
+  BANECO_PROD_USERNAME: 'usuario',
+  BANECO_PROD_PASSWORD: 'password',
+  BANECO_PROD_AES_KEY: LLAVE_DE_PRUEBA,
+  BANECO_PROD_ACCOUNT_CREDIT: '1234567890',
+} as const;
+
 describe('leerConfig()', () => {
   it('lee una configuración de certificación completa', () => {
     const r = leerConfig(ENTORNO_CERT);
@@ -145,7 +153,7 @@ describe('leerConfig()', () => {
       }
     });
 
-    it('en producción no cambia nada: la URL por defecto sigue funcionando', () => {
+    it('la URL por defecto de producción pasa el riel', () => {
       const r = leerConfig({
         BANECO_ENV: 'prod',
         BANECO_PROD_USERNAME: 'usuario',
@@ -169,16 +177,63 @@ describe('leerConfig()', () => {
     expect(esExito(r) && r.valor.baseUrl).toBe(URL_PRODUCCION);
   });
 
-  it('una URL declarada manda sobre la de por defecto', () => {
+  it('en producción, una URL declarada puede cambiar la ruta, no el host', () => {
     const r = leerConfig({
-      BANECO_ENV: 'prod',
-      BANECO_PROD_BASE_URL: 'https://otra.test/apiGateway',
-      BANECO_PROD_USERNAME: 'usuario',
-      BANECO_PROD_PASSWORD: 'password',
-      BANECO_PROD_AES_KEY: LLAVE_DE_PRUEBA,
-      BANECO_PROD_ACCOUNT_CREDIT: '1234567890',
+      ...ENTORNO_PROD,
+      BANECO_PROD_BASE_URL: 'https://apimkt.baneco.com.bo/otraRuta/',
     });
-    expect(esExito(r) && r.valor.baseUrl).toBe('https://otra.test/apiGateway');
+    expect(esExito(r) && r.valor.baseUrl).toBe('https://apimkt.baneco.com.bo/otraRuta');
+  });
+
+  describe('en producción solo se le habla al host de producción (4B3-bis)', () => {
+    const conUrl = (url: string) => leerConfig({ ...ENTORNO_PROD, BANECO_PROD_BASE_URL: url });
+    const tipoDeError = (url: string): string | null => {
+      const r = conUrl(url);
+      return esExito(r) ? null : r.error.tipo;
+    };
+
+    it.each([
+      'https://apimkt.baneco.com.bo/apiGateway',
+      'https://APIMKT.BANECO.COM.BO/apiGateway',
+      'https://apimkt.baneco.com.bo:443/apiGateway',
+    ])('admite %s', (url) => {
+      expect(tipoDeError(url)).toBeNull();
+    });
+
+    it.each([
+      ['http en vez de https', 'http://apimkt.baneco.com.bo/apiGateway'],
+      ['el host de certificación', 'https://apimktdesa.baneco.com.bo/ApiGateway'],
+      ['con punto final', 'https://apimkt.baneco.com.bo./apiGateway'],
+      ['un host que solo empieza con el de producción', 'https://apimkt.baneco.com.bo.otro.com/apiGateway'],
+      ['un alias del banco', 'https://api.baneco.com.bo/apiGateway'],
+      ['una IP', 'https://10.0.0.1/apiGateway'],
+      ['otro dominio', 'https://ejemplo.com/apiGateway'],
+      ['localhost por http, sin excepción de loopback', 'http://localhost:8099/api'],
+      ['el loopback por https', 'https://127.0.0.1:8099/api'],
+      ['una barra invertida que cambia el host', 'https://x\\@apimkt.baneco.com.bo/apiGateway'],
+      ['un protocolo que no es https', 'ftp://apimkt.baneco.com.bo/apiGateway'],
+    ])('rechaza lo que no es el host de producción por https: %s', (_caso, url) => {
+      expect(tipoDeError(url)).toBe('HOST_NO_PERMITIDO_EN_PROD');
+    });
+
+    it.each([
+      ['usuario y clave dentro de la URL', 'https://usuario:clave-sintetica@apimkt.baneco.com.bo/apiGateway'],
+      ['el host de producción como usuario de otro host', 'https://apimkt.baneco.com.bo@ejemplo.com/apiGateway'],
+      ['algo que no es una URL', 'esto no es una url'],
+    ])('rechaza como variable inválida: %s', (_caso, url) => {
+      expect(tipoDeError(url)).toBe('VARIABLE_INVALIDA');
+    });
+
+    it('el error lleva el host y nunca la URL completa ni las credenciales de la URL', () => {
+      const CLAVE = 'clave-sintetica';
+      const USUARIO = 'usuario-sintetico';
+      for (const host of ['apimkt.baneco.com.bo', 'ejemplo.com', 'localhost']) {
+        const r = conUrl(`https://${USUARIO}:${CLAVE}@${host}/apiGateway`);
+        expect(esExito(r)).toBe(false);
+        expect(JSON.stringify(r)).not.toContain(CLAVE);
+        expect(JSON.stringify(r)).not.toContain(USUARIO);
+      }
+    });
   });
 
   it('en certificación la URL sigue siendo obligatoria', () => {

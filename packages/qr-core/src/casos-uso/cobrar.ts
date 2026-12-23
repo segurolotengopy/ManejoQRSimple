@@ -266,7 +266,11 @@ export async function aplicar(
     if (!esExito(encolado)) {
       avisoNoEncolado = encolado.error;
       // El aviso es tolerable de perder, pero no de perder en silencio.
-      deps.alNoEncolarAviso?.(confirmado.id, encolado.error);
+      try {
+        deps.alNoEncolarAviso?.(confirmado.id, encolado.error);
+      } catch {
+        // El gancho es solo para el log: si falla, no tumba la confirmación.
+      }
     }
   }
 

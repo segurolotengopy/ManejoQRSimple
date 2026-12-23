@@ -372,7 +372,7 @@ describe('el presupuesto de tiempo por tanda', () => {
 
   it('al agotarse deja de empezar avisos y los pospone intactos', async () => {
     const { caido, avisos, depsAviso } = await tres();
-    // Cada lectura del reloj avanza 20 s: tras el primer intento ya pasó el tope de 30 s.
+    // Cada lectura del reloj avanza 20 s: tras el segundo intento ya pasó el tope de 30 s.
     let t = 0;
     const reloj = () => {
       t += 20_000;
@@ -419,6 +419,21 @@ describe('un aviso que no llega a la cola', () => {
     const cobro = await hastaConfirmado(conGancho, watcher);
     expect(cobro.estado).toBe('CONFIRMADO');
     expect(llamadas).toEqual([`${cobro.id}:INDISPONIBLE`]);
+  });
+});
+
+describe('un gancho de log que falla', () => {
+  it('no tumba la confirmación', async () => {
+    const { deps, watcher } = armar();
+    const conGancho = {
+      ...deps,
+      avisos: new ColaRota(),
+      alNoEncolarAviso: () => {
+        throw new Error('el log falló');
+      },
+    };
+    const cobro = await hastaConfirmado(conGancho, watcher);
+    expect(cobro.estado).toBe('CONFIRMADO');
   });
 });
 

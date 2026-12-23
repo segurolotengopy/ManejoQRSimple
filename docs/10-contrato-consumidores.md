@@ -304,7 +304,10 @@ CONSUMIDOR_AVISO_URL_<ID>      https://tu-sistema/avisos/cobros
 CONSUMIDOR_AVISO_SECRETO_<ID>  <32 caracteres o más, al azar>
 ```
 
-Las dos o ninguna, y la URL tiene que ser **https**. Una URL sin secreto
+Las dos o ninguna, y la URL tiene que ser **https**. Y el destino va con el token
+del mismo consumidor: si algún día se retira a un consumidor, se retiran juntos
+su token, su URL y su secreto (un destino sin token cuando hay otros tokens corta
+el arranque). Una URL sin secreto
 mandaría avisos sin firmar, que es peor que no mandarlos: no podrías
 distinguirlos de los que te invente cualquiera que descubra tu URL.
 

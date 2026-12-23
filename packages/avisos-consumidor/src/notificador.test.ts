@@ -245,15 +245,19 @@ describe('el transporte real (fetch), contra un servidor local', () => {
   });
 
   it('un 3xx es un fallo: no se sigue la redirección, ni se manda el aviso a otro lado', async () => {
+    const otro = await servidor((res) => res.writeHead(204).end());
     const s = await servidor((res) => {
-      res.writeHead(302, { Location: "http://127.0.0.1:1/otro" }).end();
+      res.writeHead(302, { Location: otro.destino.url }).end();
     });
     try {
       const r = await new NotificadorHttp(new Map([['novuchat', s.destino]]), () => AHORA).entregar(unAviso());
       expect(esExito(r)).toBe(false);
       expect(s.recibidos).toHaveLength(1);
+      // Si se siguiera la redirección, el otro servidor recibiría el aviso.
+      expect(otro.recibidos).toHaveLength(0);
     } finally {
       await s.cerrar();
+      await otro.cerrar();
     }
   });
 

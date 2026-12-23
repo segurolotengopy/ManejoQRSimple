@@ -22,7 +22,7 @@
 > del demo son de origen `simulado`), el origen de lo que se lee en `abonos/*` lo fija el adaptador, y
 > la base marcada de la prueba solo la usan los procesos de la prueba real (ESTADO, «Hecho», y
 > `docs/06` T1 y T11). `MODO_PRUEBA_PRODUCCION=1` pasó a exigir `BANECO_ENV=prod` y los dos adaptadores
-> `baneco`. Queda pendiente 4B3.
+> `baneco`. Quedaba pendiente 4B3, que se cerró después (y 4B3-bis el 2026-12-23, PR #124).
 >
 > **Límites conocidos de 4B2 (residuales, junto a 4B2-bis).**
 > (1) El filtro de riel de la revisión manual compara contra el **QR vigente** del cobro, no contra el
@@ -52,6 +52,19 @@
 > `ANULACION_DE_OTRO_RIEL`, que la API traduce a 409). El filtro por prefijo `mock-qr-` del simulado y
 > la comprobación de formato del BNB se conservan como segunda capa. Lo que sigue sin construir es la
 > relectura de la marca de la base en cada petición que escribe.
+
+> **4E (cupo por consumidor compartido) está construido.** `CupoStore` es un puerto de `qr-core`; la
+> regla de la ventana (`aplicarCupo`) es una función pura que usan el mock y `CupoFirestore`; el
+> adaptador guarda las marcas en `cuposConsumidor/{consumidorId}` dentro de una transacción (no un
+> contador de ventana fija, que permitiría el doble del tope) y tiene un límite propio de 5 s. Si el
+> contador no responde o su documento está corrupto, `POST /api/v1/cobros` responde `503
+> SERVICIO_NO_DISPONIBLE` y no pide el QR al banco ni gasta cupo de la prueba. Los valores (60 por
+> hora, techo 500) no cambiaron. **Residuales conocidos de 4E (dueño: Claude, 2026-12-23):** (1) la cola por
+> clave no tiene tope de llamadas en espera, así que con el contador caído un 503 puede tardar hasta N×5 s
+> con N pedidos simultáneos del mismo consumidor; falta un tope por clave que devuelva `INDISPONIBLE` al
+> pasarse. (2) Al vencer el límite no se cancela la transacción vencida (B2): puede completarse después y
+> gastar un lugar sin que se haya emitido nada. De G7 queda sin construir lo demás: la corrida de la prueba, el
+> buffer de logs y las imágenes (4J).
 
 # Bloque 4 «pase a producción»: análisis de brechas (ManejoQRSimple, 2026-10-01)
 
@@ -122,7 +135,7 @@ La prueba controlada tiene que seguir funcionando tal cual: es el procedimiento 
 | El cupo de `reanudarCorrida` no distingue cuenta, y un satélite equivocado puede cerrar avisos como `SIN_DESTINO` | **Pendiente** | ESTADO:686-690. Hoy no se alcanza porque cada cuenta tiene su emulador. |
 | Desplegar los dos índices antes que el código | **Pendiente** | `firestore.indexes.json:17-48`. No se desplegó nada. **Ojo:** el valor por defecto del estándar es `--only hosting,firestore:rules` y **no incluye `firestore:indexes`** (`ci-node-firebase.yml:431,617`). |
 | Índice sin uso `(consumidor.consumidorId, creadoEn desc)` | **Pendiente**, trivial | `firestore.indexes.json:3-16` |
-| Cupo por consumidor en memoria del proceso | **Pendiente** | `functions/src/api/cupo-consumidor.ts:12-16,50` |
+| Cupo por consumidor en memoria del proceso | **Cerrado (4E)** | `CupoStore` y `CupoFirestore` (`firestore-store/src/cupos.ts`); `cupo-consumidor.ts` ya no guarda estado |
 | D-A, los datos guardados en los emuladores | **No verificable leyendo** | ESTADO lo da por abierto; no leí `~/.manejoqr`. |
 | D-B, D-C y D-F, supuestos a confirmar por el dueño | **Pendiente** | Decisión 24 |
 | D-D, una API o un satélite para varias cuentas | **Pospuesto al bloque 4** | Decisión 24; ADR-010 |
@@ -147,7 +160,7 @@ Gravedad medida para un sistema de cobros: **Crítica** = puede confirmar un pag
 | G4 | La API solo escucha en `127.0.0.1`, en HTTP plano, y el token del dueño va en el bundle | `main.ts:225`; `servidor.ts:12`; `demo-web/src/main.tsx:18-19` | NovuChat, que corre en Firebase según su ficha, no puede llegar a la API: el contrato no tiene URL pública. Publicar la consola así publica el token del dueño. | Alta (bloquea el contrato) |
 | G5 | Sin salud ni supervisión. No hay `/healthz` (`enrutador.ts:79-85` exige token en todo). `crearServidor` hace `void atender(...)` sin `catch` (`servidor.ts:33`), así que una excepción no prevista es un `unhandledRejection` y tumba el proceso. El satélite usa `await` de nivel superior sin `catch` (`main.ts:316-317`). Nada los reinicia y no hay latido. | Citada en la columna anterior | El satélite muere de noche y la API **sigue emitiendo QRs** que nadie vigila: nadie se entera. | Alta |
 | G6 | Satélite caído con QRs pagables | `pasada.ts:44`; `cierre.ts:35`; `satelite/main.ts:192-193,259-263` | Sin pasadas no se anula nada al vencer, y el banco cobra hasta la medianoche del `dueDate` (C4). El cobro sigue `QR_ACTIVO`; el consumidor ve «sin pagar» y emite otro con una referencia nueva. El cliente paga dos veces y el segundo pago termina en `EN_REVISION`, sin devolución automática (`docs/01` §7). Si la caída dura más de 3 días, los días fuera de la ventana **quedan sin cerrar sin ningún aviso**: el registro de días cerrados vive en memoria y se pierde al reiniciar. | Alta |
-| G7 | Estado en memoria o en disco local | Cupo: `cupo-consumidor.ts:50`. Corrida: `modo-prueba.ts:161-162`. Buffer de logs: `registro.ts`. Imágenes: `imagenes.ts:96-125` | Con dos instancias, o después de un reinicio, el cupo se reinicia (T14 a escala). `GET /api/v1/cobros/:id/qr` responde `404 SIN_IMAGEN` si la instancia que atiende no es la que guardó el PNG. Cada instancia ve su propia pestaña Logs. | Media; Alta si se despliega con varias instancias |
+| G7 | Estado en memoria o en disco local | Cupo: `cupo-consumidor.ts:50`. Corrida: `modo-prueba.ts:161-162`. Buffer de logs: `registro.ts`. Imágenes: `imagenes.ts:96-125` | **El cupo ya no es parte de G7 (4E, cerrado):** vive en Firestore. Lo que sigue: con dos instancias, o después de un reinicio, la corrida de la prueba se reinicia o se reanuda a partir de los cobros guardados. `GET /api/v1/cobros/:id/qr` responde `404 SIN_IMAGEN` si la instancia que atiende no es la que guardó el PNG. Cada instancia ve su propia pestaña Logs. | Media; Alta si se despliega con varias instancias |
 | G8 | Un satélite por cuenta sin exclusión mutua | `satelite/main.ts` (no tiene lease) | Dos satélites de la misma cuenta, por ejemplo durante un redespliegue que se solapa o con dos terminales abiertas, mandan `cancelQR` dos veces y entregan avisos duplicados. No hay doble confirmación porque la escritura es condicional. | Media |
 | G9 | Un emulador por cuenta, siempre en el puerto 8080 | `package.json:39-41` | Dos cuentas no se pueden vigilar a la vez en la misma máquina. Producción exige vigilar todas en paralelo. | Media |
 | G10 | Cuota del plan Spark | Pasadas cada 30 s: 2.880 por día × N cobros pendientes en lecturas (`pasada.ts:44`). El cupo gratuito es de 50.000 lecturas por día ([cuotas de Firestore](https://firebase.google.com/docs/firestore/quotas)). | Con unos 17 pendientes a la vez se pasa el cupo. Con 72 h de vigencia eso son unos 6 cobros por día. Pasado el cupo, `listarPendientes` falla, cada pasada termina en `errorFatal` y **no hay vigilancia hasta que la cuota se reinicia**. No medí cuánto suman las consultas periódicas de la consola. | Media; Alta si se decide quedarse en Spark |
@@ -284,7 +297,7 @@ El costo es habilitar Blaze, una decisión del dueño (D3). Antes hay que confir
 - **Costo:** medio.
 - **No incluye** el corte de emisión si D9 no está aprobado.
 
-**4E. Cupo por consumidor compartido (G7).**
+**4E. Cupo por consumidor compartido (G7). Construido.**
 - **Archivos:**
   - `qr-core/src/ports/puertos.ts`: `interface CupoStore { consumir(clave: string, ahora: Date, ventanaMs: number, maximo: number): Promise<Resultado<boolean, ErrorPuerto>> }`.
   - El mock, sus casos de contrato y `CupoFirestore` en `firestore-store`: documento `cuposConsumidor/{consumidorId}` con una lista de marcas de tiempo de la ventana y una transacción. El máximo del código es 500 (`cupo-consumidor.ts:23`), así que el documento queda muy por debajo de 1 MiB.

@@ -18,11 +18,17 @@ import type { Firestore } from 'firebase-admin/firestore';
 
 import { COLECCION_ABONOS_SIN_CONCILIAR } from './abonos-sin-conciliar.js';
 import { COLECCION_CONFIGURACION, DOC_CUENTA_DE_PRUEBA, leerPresenciaDeMarca } from './cuenta-de-prueba.js';
+import { COLECCION_CUPOS } from './cupos.js';
 import { COLECCION_COBROS } from './repositorio.js';
 import { COLECCION_ABONOS } from './watcher-abonos.js';
 
 /** Las colecciones que las pruebas del emulador crean y limpian. */
-const COLECCIONES_DE_DATOS = [COLECCION_COBROS, COLECCION_ABONOS, COLECCION_ABONOS_SIN_CONCILIAR] as const;
+const COLECCIONES_DE_DATOS = [
+  COLECCION_COBROS,
+  COLECCION_ABONOS,
+  COLECCION_ABONOS_SIN_CONCILIAR,
+  COLECCION_CUPOS,
+] as const;
 
 export class BaseDeEmuladorDePruebas {
   /** Solo se pone en `true` al final de `verificar()`, después de la guarda. */

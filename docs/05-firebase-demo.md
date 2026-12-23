@@ -38,6 +38,8 @@ abonos/{hashMovimiento}          detecciones del watcher SIMULADO (dedup por id 
 abonosSinConciliar/{clave}       pagos que el cierre diario no pudo atar a un cobro
                                  (id = clave del banco codificada; se cierran, no se borran);
                                  cuentaCobro = la cuenta del satélite que lo leyó
+cuposConsumidor/{consumidorId}   cupo de QRs por hora de cada consumidor: `marcas`, los
+                                 instantes (ms) de los QRs pedidos en la última hora
 comprobantes/{messageId}         entradas del webhook (dedup por id de doc)
 avisosBnb/{QRId}_{VoucherId}     avisos de pago del BNB tal como llegan (@mqs/bnb-aviso):
                                  solo se crean; ninguno confirma un cobro
@@ -69,6 +71,9 @@ mismo `hashMovimiento` o `messageId` es un no-op detectable, no un duplicado.
   `tools/demo-local`—; demo-web solo lee. Lo que se lee de ahí es siempre `watcher-simulado`.
 - `abonosSinConciliar/*`: los escribe el satélite (cierre diario) y los cierra la API,
   ambos con Admin SDK; ningún cliente escribe.
+- `cuposConsumidor/*`: solo con Admin SDK (la API, en una transacción); la regla final de
+  `firestore.rules` niega todo a los clientes. Un documento que no tenga la forma esperada hace
+  que la API responda 503 y no emita: nunca se lo trata como vacío.
 - Datos del cliente final: nombre y teléfono, nada más (regla inviolable #9).
 
 ## 4. Credencial del scraper (mínimo privilegio)

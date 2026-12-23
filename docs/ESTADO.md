@@ -4,7 +4,11 @@
 > trabajo y antes de cualquier pausa. Al retomar, leer esto primero.
 > Nunca contiene secretos — solo estado, decisiones y próximos pasos.
 
-**Última actualización:** 2026-12-22, «Análisis BNB»: **el webhook `bnbAviso` está publicado en `us-east1`, cerrado** (lista de IP vacía; todo pedido responde 404). Región corregida a `us-east1` (PR 113). El BNB respondió con documentación y credenciales de TEST (`docs/Integraciones/bnb/07-respuesta-del-banco-test.md`): hay que cambiar la clave inicial con `UpdateCredentials` antes de usar el API, y el test solo figura por HTTP. **Desde nuestra red el servidor de test cierra la conexión** (¿filtro por IP?); correo de seguimiento enviado a Ailyn el 2026-12-18, sin respuesta. Nada probado todavía contra el banco. Pendientes: permitir http solo en test (PR aparte), monitoreo externo de la URL, quitar Editor a la cuenta de Compute, cablear `bnb-gateway` en `composicion`. Antes, 2026-12-08, «Análisis BNB»: webhook BNB, bloque 2 (rama `feat/bnb-aviso-despliegue`): workflows de publicación desde GitHub (`docs/05-firebase-demo.md §6`). El bloque 1 (`@mqs/bnb-aviso`) está fusionado (PR 107, revisiones APTO). **Nada creado en Google ni desplegado**; la facturación la activa Andres más tarde. El riel BNB del dominio está fusionado (PR 105) y `bnb-gateway` (PR 106) sigue sin fusionar ni cablear.
+**Última actualización:** 2026-12-23, cierre de documentación del bloque 4 (rama `docs/cierre-4b-4e`): quedan registrados, ya fusionados en `main`, PIP-04 (#122), 4B3-bis (#124), 4B2-bis (#125) y 4E (#128), más las decisiones 28 y 29 (#123); los residuales conocidos de #125 y #128 quedan como pendientes de Claude, en «Riesgos abiertos». No se desplegó nada ni se tocó el banco.
+
+Antes, 2026-12-22, «Análisis BNB»: **el webhook `bnbAviso` está publicado en `us-east1`, cerrado** (lista de IP vacía; todo pedido responde 404). Región corregida a `us-east1` (PR 113). El BNB respondió con documentación y credenciales de TEST (`docs/Integraciones/bnb/07-respuesta-del-banco-test.md`): hay que cambiar la clave inicial con `UpdateCredentials` antes de usar el API, y el test solo figura por HTTP. **Desde nuestra red el servidor de test cierra la conexión** (¿filtro por IP?); correo de seguimiento enviado a Ailyn el 2026-12-18, sin respuesta. Nada probado todavía contra el banco. Pendientes: permitir http solo en test (PR aparte), monitoreo externo de la URL, quitar Editor a la cuenta de Compute, cablear `bnb-gateway` en `composicion`.
+
+Antes, 2026-12-08, «Análisis BNB»: webhook BNB, bloque 2 (rama `feat/bnb-aviso-despliegue`): workflows de publicación desde GitHub (`docs/05-firebase-demo.md §6`). El bloque 1 (`@mqs/bnb-aviso`) está fusionado (PR 107, revisiones APTO). **Nada creado en Google ni desplegado**; la facturación la activa Andres más tarde. El riel BNB del dominio está fusionado (PR 105) y `bnb-gateway` (PR 106) sigue sin fusionar ni cablear.
 
 Antes, 2026-12-07 (más tarde), «Análisis BNB»: construidos, todavía sin cablear, el riel BNB del dominio (`feat/qr-core-riel-bnb`) y `bnb-gateway` (`feat/bnb-gateway`). Decisiones de Andres: webhook en **Firebase** (OCI no es alternativa), se publica cerrado para poder mandar la URL; **el correo al BNB sale cuando exista la URL**; `originName` se guarda; consulta cada 30 s como respaldo del aviso; el monto fijo se comprueba en el primer pago. Antes, 2026-12-07, «Análisis BNB»: Andres se reunió con el BNB: piden la URL del webhook y **en su ambiente de pruebas no hay pagos**, así que la prueba va directo a producción. El webhook es un servicio nuestro que no existe todavía. Segunda batería de preguntas (25) en `docs/Integraciones/bnb/04-preguntas-segunda-ronda.md`, sin enviar. **Decidido: el BNB entra al webhook por filtrado de IP** (plan en `05-plan-webhook.md`, nada desplegado). Antes, 2026-11-23, sesión «Análisis BNB»: Andres entregó la especificación oficial
 «Medio de Pago QR / Notificación V2» del BNB. Hay generación de QR, estado, lista por fecha,
@@ -559,8 +563,9 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
       - **La URL del API Gateway de producción es del banco, no de cada usuario API**
         (dato del dueño, 2026-09-18): `https://apimkt.baneco.com.bo/apiGateway`. Quedó
         como `URL_PRODUCCION` en `baneco-gateway/src/config.ts` y ya no se declara en el
-        archivo de cada cuenta; `BANECO_PROD_BASE_URL` sigue mandando si el banco la
-        mueve. En certificación la URL sigue siendo obligatoria (casing `ApiGateway`, V1).
+        archivo de cada cuenta; `BANECO_PROD_BASE_URL` solo puede cambiar la ruta, no el host
+        (desde 4B3-bis, PR #124: el host queda fijo en el código y otro da
+        `HOST_NO_PERMITIDO_EN_PROD`). En certificación la URL sigue siendo obligatoria (casing `ApiGateway`, V1).
       - Un marcador `<…>` sin reemplazar cuenta como variable faltante: probar el login
         con el texto de la plantilla sería un intento fallido, y el usuario API se
         bloquea con intentos fallidos (B4).
@@ -619,7 +624,7 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
           por defecto): con un token filtrado, un bucle de emisión dejaba
           cientos de QRs pagables hasta la medianoche (T10 a escala). Vive en
           memoria del proceso — alcanza para la API local, y al desplegarla hay
-          que pasarlo a un contador compartido.
+          que pasarlo a un contador compartido. *(Superado el 2026-12-23 por 4E, PR #128.)*
         - Se quitó `buscarPorReferenciaExterna` del puerto: el id **se deriva**
           de la referencia, así que `obtener()` es la respuesta exacta. Un
           método, un índice y dos casos de contrato menos, y una fuente de
@@ -701,7 +706,44 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
       Antes de «empezar de cero» sobre una base con datos simulados hay que cerrar o anular en el
       banco los cobros reales pendientes. **Residual:** una API del demo que arrancó antes de que se
       marcara la base puede «anular» con el mock un QR real hasta que se la reinicie; el pago, si
-      llega, queda como abono tardío en revisión y no se pierde.
+      llega, queda como abono tardío en revisión y no se pierde. **Actualización 2026-12-23:** lo que
+      toca a la anulación quedó cerrado por 4B2-bis (PR #125, entrada de abajo); sigue sin construirse
+      la relectura de la marca en cada petición que escribe.
+- [x] **2026-12-23 — Bloque 4, 4B2-bis: la constancia de anulación y el puerto `QrProvider` declaran
+      su riel (PR #125, mergeado).** Una anulación hecha por un proveedor de otro riel ya no vale como
+      anulación en el banco real. `QrAnulado` y el puerto `QrProvider` llevan su `OrigenQr`. El control
+      es doble: `anularEnProveedor` compara el riel del proveedor con el del QR **antes** de llamar al
+      banco, y la máquina de estados lo compara de nuevo contra el QR vigente del cobro; en ambos
+      casos el error es `ANULACION_DE_OTRO_RIEL`, que la API traduce a 409. La evidencia de la
+      anulación lleva ahora `origenAnulacion`. Los adaptadores de `baneco-gateway` y `bnb-gateway`
+      declaran su riel; el filtro por prefijo `mock-qr-` del simulado y la comprobación de formato del
+      BNB se conservan como segunda capa. Pruebas nuevas en `qr-core` (`anulacion`, `maquina-estados`,
+      `cobrar`), `composicion` y el satélite; `docs/06` (T10) y `docs/11` actualizados. Residuales
+      conocidos, abajo en «Riesgos abiertos».
+- [x] **2026-12-23 — Bloque 4, 4B3-bis: en producción solo se le habla al host de producción
+      (PR #124, mergeado).** Con `BANECO_ENV=prod`, `leerConfig` solo acepta `https` y el host
+      `apimkt.baneco.com.bo`, sin usuario ni clave: `BANECO_PROD_BASE_URL` puede cambiar la ruta, no
+      el host, que queda fijo en el código. La URL por defecto pasa por la misma validación. Con otra
+      URL el proceso no arranca y no se envía ninguna credencial; el error es
+      `HOST_NO_PERMITIDO_EN_PROD` (lleva el host y nunca la URL). Sin excepción de loopback: con
+      credenciales reales no hay banco simulado. Si el banco cambia de host, se cambia en el código,
+      en un PR. Actualizados la plantilla de `tools/cuentas` y `03-prueba-en-produccion.md`.
+- [x] **2026-12-23 — Bloque 4, 4E: el cupo por consumidor vive en un contador compartido que falla
+      cerrado (PR #128, mergeado).** El cupo de QRs por consumidor y por hora deja de ser un `Map` en
+      memoria del proceso. `CupoStore` es ahora un puerto de `qr-core`; la regla de la ventana
+      (`aplicarCupo`) es una función pura que comparten el mock y `CupoFirestore`
+      (`firestore-store/src/cupos.ts`). El adaptador guarda las marcas de la última hora en
+      `cuposConsumidor/{consumidorId}` dentro de una transacción, con un límite propio de 5 s.
+      **Falla cerrado:** si el contador no responde o su documento está corrupto, `POST /api/v1/cobros`
+      responde `503 SERVICIO_NO_DISPONIBLE` y no pide el QR al banco ni gasta cupo de la prueba. Dentro
+      de cada proceso, las llamadas de un mismo consumidor se encolan por clave antes de abrir la
+      transacción, para que una ráfaga no compita contra sí misma. Valores y techo sin cambios (60 por
+      hora, techo 500). Pruebas de contrato y del emulador (incluida una ráfaga desde dos instancias
+      sobre el mismo documento). Actualizados `docs/05`, `docs/06` (T14), `docs/10` y `docs/11`.
+      Residuales conocidos, abajo en «Riesgos abiertos».
+- [x] **2026-12-23 — PIP-04: tiempo límite en los jobs del CI (PR #122, mergeado).**
+      `.github/workflows/ci.yml`: `timeout-minutes: 10` en el job `verify` y `5` en `gitleaks`. Cierra
+      la brecha de «jobs sin `timeout-minutes`» que registró el acta del bloque 4.
 - [x] **2026-10-01 — Bloque 4, inicio: acta y análisis de brechas** (decisión 25). Evidencia reunida
       solo con consultas, sin escribir en GitHub: ruleset, Environments y secretos (ninguno), alertas
       (Dependabot, Code Scanning y secretos en 0), `security-local.sh` aprobado (informe
@@ -836,10 +878,26 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
   nadie avisa. El paso natural, cuando exista `wa-bridge`, es avisar al dueño por
   WhatsApp los casos críticos.
 
-- **El cupo de QRs por consumidor vive en memoria del proceso** (`api/cupo-consumidor.ts`).
-  Reiniciar la API lo pone en cero y, con más de una instancia, cada una tendría el
-  suyo. Hoy la API es un proceso local y alcanza; al desplegarla en serio hay que
-  pasarlo a un contador compartido.
+- ~~**El cupo de QRs por consumidor vive en memoria del proceso**~~ — **resuelto el 2026-12-23
+  por 4E (PR #128):** vive en Firestore (`cuposConsumidor/{consumidorId}`) y falla cerrado. Lo que
+  queda de él está en el bullet siguiente.
+
+- **Residuales conocidos de 4B2-bis (#125) y 4E (#128)** — dueño: Claude; anotados el 2026-12-23,
+  sin construir. Ninguno es regresión frente a lo que estaba en vivo.
+  - **Media:** `guardar` (`firestore-store/src/repositorio.ts` y su mock) compara solo `estado` en su
+    precondición y no `qrVersion`. Propuesta: comparar también `qrVersion`.
+  - **Baja:** una detección de otro riel que termina en `RECHAZADO` deja el QR sin anular. Hoy lo
+    contiene `verificarProduccion`.
+  - **Baja:** el 409 `TRANSICION_ANULACION_DE_OTRO_RIEL` no tiene mensaje propio.
+  - **Anterior a #125:** `sondearAnulacion` no compara el riel.
+  - **4E (también en `docs/11`):** (1) la cola por clave no tiene tope de llamadas en espera: con el
+    contador caído, un 503 puede tardar hasta N×5 s con N pedidos simultáneos del mismo consumidor;
+    falta un tope por clave que devuelva `INDISPONIBLE`. (2) Al vencer el límite no se cancela la
+    transacción vencida: puede completarse después y gastar un lugar sin haber emitido nada.
+  - **4E, medición:** la ráfaga entre instancias del cupo se midió solo en el emulador de Firestore,
+    no contra Firestore real.
+  - **4E, `.env.example`:** `CONSUMIDOR_MAX_QRS_POR_HORA` no figura en el archivo. Agregarlo requiere
+    la autorización del dueño.
 
 - ~~**Prueba intermitente de AES (`baneco-gateway/src/crypto/aes.test.ts`).**~~ **Resuelta en
   el PR #67** con un vector fijo (detalle en «Hecho»). Ya no se relanza el CI por ese test: si
@@ -989,18 +1047,22 @@ PR #67 ya está dentro. Lo que sigue, en orden de importancia.
      completa. Además `transporteFetch` ya **no sigue redirecciones** (`redirect: 'error'`): un 307/308
      repetía el POST del login en el host de `Location`, saltando el riel (hallazgo de la auditoría;
      vale también en `prod`). Cambio de contrato: un `BANECO_CERT_BASE_URL` que apunte a otro host real
-     (un alias del banco, una IP) ya no arranca. Queda pendiente, como **4B3-bis (baja)**: en
-     `prod` la URL (`BANECO_PROD_BASE_URL`) tampoco se valida contra el host de producción, así que
-     alguien con control del entorno podría mandar las credenciales de producción a otro host.
+     (un alias del banco, una IP) ya no arranca. **4B3-bis (baja): HECHO el 2026-12-23 (PR #124).**
+     En `prod`, `BANECO_PROD_BASE_URL` solo puede cambiar la ruta: el host queda fijo en el código y
+     otro da `HOST_NO_PERMITIDO_EN_PROD` (ver «Hecho»).
+   - **4B2-bis: HECHO el 2026-12-23 (PR #125)** y **4E: HECHO el 2026-12-23 (PR #128)**; sus residuales
+     conocidos están en «Riesgos abiertos».
    El resto del bloque 4 se puede avanzar ya, sin esperar decisiones, con los bloques 4C a 4G y 4K de
-   `docs/11` §4: el endpoint de salud y la robustez de los procesos, la cuenta obligatoria, el
-   registro persistente del cierre, el latido y lease del satélite, el cupo compartido, los tiempos
-   límite de dos jobs del CI (PIP-04) y las fixtures reales. Ya están hechos la documentación al día
-   (4A) y la coherencia de adaptadores en la barrera (4B). El resto espera las decisiones D3 a D12 (D1 y D2 están decididas: decisiones 28 y 29).
+   `docs/11` §4: el endpoint de salud y la robustez de los procesos (4C), la cuenta obligatoria (4G),
+   el registro persistente del cierre (4F), el latido y lease del satélite (4D) y las fixtures reales
+   (4K). Ya están hechos la documentación al día (4A), la coherencia de adaptadores en la barrera
+   (4B, con 4B2-bis y 4B3-bis), el cupo compartido (4E) y los tiempos límite de dos jobs del CI
+   (PIP-04). El resto espera las decisiones D3 a D12 (D1 y D2 están decididas: decisiones 28 y 29).
 4. `wa-bridge`, cuando el dueño decida el punto 1; con él, el aviso por WhatsApp de los casos
    críticos de revisión.
-5. Al desplegar la API en serio, pasar el cupo de QRs por consumidor a un contador compartido
-   (hoy vive en memoria del proceso; ver «Riesgos abiertos»).
+5. ~~Al desplegar la API en serio, pasar el cupo de QRs por consumidor a un contador compartido~~ —
+   **hecho el 2026-12-23 (4E, PR #128).** Los residuales conocidos de 4B2-bis y 4E (dueño: Claude)
+   están en «Riesgos abiertos».
 6. Cualquier código nuevo que llame a `descifrar()` valida el resultado con Zod (decisión 23).
 
 **Riel Yape — diferido** (retomar cuando haya documentación completa, D1): capturas

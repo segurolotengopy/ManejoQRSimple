@@ -37,6 +37,7 @@ import {
   AbonosSinConciliarFirestore,
   AvisosFirestore,
   CobroRepositoryFirestore,
+  CupoFirestore,
   EvidenceStoreFirestore,
   PaymentWatcherAbonosFirestore,
 } from '@mqs/firestore-store';
@@ -44,6 +45,7 @@ import {
   AbonosSinConciliarEnMemoria,
   AvisosEnMemoria,
   CobroRepositoryEnMemoria,
+  CupoEnMemoria,
   EvidenceStoreEnMemoria,
   MessagingProviderEnMemoria,
   POLITICA_POR_DEFECTO,
@@ -55,6 +57,7 @@ import {
   type AbonosSinConciliarStore,
   type AvisosStore,
   type CobroRepository,
+  type CupoStore,
   type Dependencias,
   type EvidenceStore,
   type MessagingProvider,
@@ -126,6 +129,12 @@ export type PuertosArmados = {
    * satélite; la API solo los encola (por `deps.avisos`).
    */
   readonly notificador: NotificadorConsumidor;
+  /**
+   * El cupo de QRs por consumidor (docs/11 §4E). Lo usa la API; va aparte de
+   * `deps` porque no es un puerto del dominio sino una protección del borde.
+   * Con Firestore es compartido entre procesos e instancias; en memoria, no.
+   */
+  readonly cupos: CupoStore;
   /** Qué quedó conectado detrás de cada puerto, para poder loguearlo. */
   readonly resumen: string;
 };
@@ -195,6 +204,7 @@ export function construirPuertos(
   const avisos: AvisosStore = enFirestore
     ? new AvisosFirestore(opciones.db)
     : new AvisosEnMemoria();
+  const cupos: CupoStore = enFirestore ? new CupoFirestore(opciones.db) : new CupoEnMemoria();
 
   // Los destinos de los avisos se leen aunque no haya ninguno configurado: un
   // consumidor a medio configurar tiene que cortar el arranque, no descubrirse
@@ -207,6 +217,7 @@ export function construirPuertos(
   return exito({
     abonosSinConciliar,
     notificador: new NotificadorHttp(destinos.destinos),
+    cupos,
     deps: {
       cobros,
       evidencia,

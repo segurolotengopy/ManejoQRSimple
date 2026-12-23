@@ -1,4 +1,5 @@
-import { esExito, type Centavos } from '@mqs/qr-core';
+import { CupoFirestore } from '@mqs/firestore-store';
+import { CupoEnMemoria, esExito, type Centavos } from '@mqs/qr-core';
 import { describe, expect, it } from 'vitest';
 
 import { MensajeriaNoConfigurada } from './mensajeria.js';
@@ -18,6 +19,13 @@ const ENTORNO_BANECO = {
 function armar(env: Record<string, string | undefined>, db: OpcionesComposicion['db'] = null) {
   return construirPuertos({ env, db, mensajeria: new MensajeriaNoConfigurada() });
 }
+
+describe('el cupo por consumidor', () => {
+  it('sin db, los cupos son en memoria', () => {
+    const r = armar({});
+    expect(esExito(r) && r.valor.cupos instanceof CupoEnMemoria).toBe(true);
+  });
+});
 
 describe('selección por variable de entorno', () => {
   it('sin variables, todo es mock: el default no toca el banco', () => {
@@ -117,6 +125,8 @@ describe('persistencia', () => {
     const dbFalsa = { collection: () => ({}) } as unknown as OpcionesComposicion['db'];
     const r = armar({}, dbFalsa);
     expect(esExito(r) && r.valor.resumen).toContain('persistencia=firestore');
+    // El cupo tiene que ser el compartido: uno en memoria se reinicia con la API.
+    expect(esExito(r) && r.valor.cupos instanceof CupoFirestore).toBe(true);
   });
 });
 

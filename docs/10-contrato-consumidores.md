@@ -64,7 +64,10 @@ Cada consumidor tiene además un **cupo de QRs por hora**
 (`CONSUMIDOR_MAX_QRS_POR_HORA`, 60 por defecto). No es contra el uso normal:
 es contra un token filtrado pidiendo QRs en bucle, porque cada QR emitido
 queda pagable hasta la medianoche y cientos no se alcanzan a anular. Pasado el
-cupo, `crearCobro` responde `429 CUPO_POR_HORA_AGOTADO`.
+cupo, `crearCobro` responde `429 CUPO_POR_HORA_AGOTADO`. El contador es compartido y
+sobrevive a los reinicios de la API; si no responde, `crearCobro` responde `503` y no emite.
+**Cada intento gasta cupo**, también el reintento de un pedido idempotente o el que sigue a
+un 503 posterior al contador (por ejemplo, del banco).
 
 **Ningún token puede valer para dos identidades.** Si el del dueño y el de un
 consumidor —o los de dos consumidores— fueran iguales, la API no arranca: uno
@@ -168,7 +171,7 @@ nueva.
 | `429 CUPO_POR_HORA_AGOTADO` | Este consumidor pidió demasiados QRs en la última hora. |
 | `502 PROVEEDOR_RECHAZO` | El banco rechazó la emisión. |
 | `502 QR_SUELTO_EN_EL_PROVEEDOR` | No se pudo registrar el QR **y** el banco tampoco lo anuló. No hay cobro, pero puede haber un QR cobrable: avisá y no reintentes con la misma referencia hasta que se revise. |
-| `503 SERVICIO_NO_DISPONIBLE` | Un servicio externo no respondió. Reintentable, y el reintento es seguro. |
+| `503 SERVICIO_NO_DISPONIBLE` | Un servicio externo no respondió (el banco o el contador del cupo). Reintentable, y el reintento es seguro; si el contador falló, no se emitió nada. |
 
 En la prueba controlada en producción se suman `400 MONTO_SOBRE_LIMITE_DE_PRUEBA`
 y `409 LIMITE_DE_PRUEBA`: son los topes de esa prueba, no del contrato.
@@ -480,7 +483,7 @@ en su consola, y contarlo acá ataría el contrato al proveedor de hoy.
 | 409 | El pedido está bien, pero el estado del cobro no lo admite. |
 | 429 | Se agotó el cupo de QRs por hora de este consumidor. |
 | 502 | El banco rechazó la operación. |
-| 503 | Un servicio externo no respondió. **Reintentable** — y el reintento es seguro, porque crear es idempotente. |
+| 503 | Un servicio externo no respondió (el banco o el contador del cupo). **Reintentable** — y el reintento es seguro, porque crear es idempotente. Cada reintento gasta cupo. |
 
 ## 8. Lo que este contrato no tiene (todavía)
 

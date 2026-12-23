@@ -95,7 +95,6 @@ async function main(): Promise<number> {
     verificadorDueño,
     verificadorDeConsumidores(consumidores.consumidores),
   );
-  const cupo = cupoDeConsumidores(process.env);
 
   // Producción solo en la prueba controlada, y con los datos en el emulador.
   const barrera = verificarProduccion(process.env);
@@ -145,6 +144,10 @@ async function main(): Promise<number> {
     console.error(`✖ No se pudieron armar los puertos: ${describirError(puertos.error)}`);
     return 1;
   }
+
+  // El contador del cupo vive en el mismo almacén que los cobros: reiniciar la
+  // API o sumar instancias no lo reinicia ni lo duplica.
+  const cupo = cupoDeConsumidores(process.env, puertos.valor.cupos);
 
   let prueba: ModoPrueba | null = null;
   let marca: MarcaDeCuenta | null = null;

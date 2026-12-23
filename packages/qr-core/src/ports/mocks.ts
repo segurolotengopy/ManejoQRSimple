@@ -17,11 +17,13 @@ import type { EstadoCobro } from '../cobro/estados.js';
 import type { RegistroEvidencia } from '../cobro/maquina-estados.js';
 import type { DeteccionDePago } from '../conciliacion/deteccion.js';
 import type { AbonoSinConciliar, ResolucionAbono } from '../revision/abono-sin-conciliar.js';
+import { aplicarCupo } from '../cupo/ventana.js';
 import type { AvisoDeConfirmacion, AvisoPendiente, DesenlaceAviso } from '../avisos/aviso.js';
 import type {
   AbonosSinConciliarStore,
   AvisosStore,
   CobroRepository,
+  CupoStore,
   ErrorPuerto,
   EvidenceStore,
   MessagingProvider,
@@ -428,5 +430,21 @@ export class NotificadorEnMemoria implements NotificadorConsumidor {
   entregar(aviso: AvisoDeConfirmacion): Ok<'ENTREGADO' | 'SIN_DESTINO'> {
     this.entregados.push(aviso);
     return Promise.resolve(exito('ENTREGADO'));
+  }
+}
+
+/**
+ * Cupo por consumidor en memoria. Dos objetos que comparten una instancia
+ * comparten el cupo, como dos procesos que comparten el almacén real.
+ */
+export class CupoEnMemoria implements CupoStore {
+  private readonly marcas = new Map<string, readonly number[]>();
+
+  consumir(clave: string, ahora: Date, ventanaMs: number, maximo: number): Ok<boolean> {
+    const decision = aplicarCupo(this.marcas.get(clave) ?? [], ahora.getTime(), ventanaMs, maximo);
+    if (decision.dentro) {
+      this.marcas.set(clave, decision.marcas);
+    }
+    return Promise.resolve(exito(decision.dentro));
   }
 }

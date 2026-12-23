@@ -394,6 +394,9 @@ Cuatro cosas que importan:
 
 - **Cualquier 2xx** cuenta como entregado. Cualquier otra cosa —o no
   contestar en 10 segundos— cuenta como fallo.
+- **No seguimos redirecciones.** Un 301/302/307/308 es un fallo, no un desvío:
+  el aviso lleva datos de un cobro y solo va a la URL que nos diste. Si cambiás
+  de dirección, avisanos para actualizarla.
 - **`idEvento` es estable entre reentregas.** Es la clave con la que tenés que
   deduplicar: un reintento trae el mismo `idEvento`, y procesarlo dos veces
   sería entregar dos veces lo que vendiste.
@@ -408,6 +411,11 @@ estuviste caído una semana, lo recibís cuando volvés.
 
 Un 4xx también se reintenta. Un 404 puede ser un despliegue a medio camino, y
 darlo por perdido sería perder el aviso para siempre.
+
+Los avisos se entregan de a uno y con un tope de tiempo por tanda (30 s): si
+tu endpoint tarda, los demás avisos pendientes esperan a la pasada siguiente en
+vez de quedar todos atrás de él. No cambia el orden de garantía: sigue siendo
+«al menos una vez».
 
 #### Cuándo NO te llega
 

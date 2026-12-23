@@ -38,10 +38,11 @@ import {
   verificarProduccion,
   type NivelLog,
 } from '@mqs/composicion';
-import { describirAvisos, entregarAvisos, esExito } from '@mqs/qr-core';
+import { esExito } from '@mqs/qr-core';
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
+import { pasoDeAvisos } from './avisos.js';
 import { cerrarDiasPendientes, cerroCompleto, describirCierre, fueraDeVentana } from './cierre.js';
 import { describirPasada, unaPasada } from './pasada.js';
 
@@ -170,6 +171,9 @@ async function main(): Promise<number> {
         return;
       }
       bitacora.escribir(nivel, 'satelite', `banco: ${texto}`);
+    },
+    alNoEncolarAviso: (cobroId, error) => {
+      registrar('error', `  ! aviso del cobro ${cobroId} no encolado (${error.tipo}); el consumidor lo recupera con estadoCobro.`);
     },
   });
   if (!esExito(puertos)) {
@@ -302,22 +306,11 @@ async function main(): Promise<number> {
       // del cierre y no antes: primero se establece qué se confirmó, después
       // se cuenta. Y va acá y no dentro de la confirmación misma para que un
       // consumidor caído no pueda demorar ni hacer fracasar un cobro.
-      const avisados = await entregarAvisos(
+      await pasoDeAvisos(
         { ...puertos.valor.deps, notificador: puertos.valor.notificador },
         new Date(),
+        registrar,
       );
-      if (!esExito(avisados)) {
-        registrar('error', `  ! no se pudieron entregar los avisos (${avisados.error.tipo}); se reintenta.`);
-      } else if (avisados.valor.intentados > 0) {
-        const lineaAvisos = describirAvisos(avisados.valor);
-        console.log(`${new Date().toISOString()} avisos: ${lineaAvisos}`);
-        bitacora.escribir('info', 'satelite', `avisos: ${lineaAvisos}`);
-        for (const id of avisados.valor.inconsistentes) {
-          // Se encoló un aviso y el cobro ya no lo sostiene. No se entrega
-          // nada, y no se deja pasar en silencio.
-          registrar('error', `  ! aviso ${id} cerrado sin entregar: el cobro no está confirmado o su evidencia no trae el monto.`);
-        }
-      }
 
       const sinEnviar = mensajeria.drenar();
       if (sinEnviar.length > 0) {

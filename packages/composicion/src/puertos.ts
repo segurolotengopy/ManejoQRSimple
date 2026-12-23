@@ -56,6 +56,7 @@ import {
   type AvisosStore,
   type CobroRepository,
   type Dependencias,
+  type ErrorPuerto,
   type EvidenceStore,
   type MessagingProvider,
   type NotificadorConsumidor,
@@ -109,6 +110,11 @@ export type OpcionesComposicion = {
    * para los logs de depuración. Nunca recibe cuerpos ni credenciales.
    */
   readonly observarBanco?: (llamada: LlamadaAlBanco) => void;
+  /**
+   * Se entera de un aviso de confirmación que no llegó a la cola, para que
+   * quede en el log del proceso. Nunca recibe datos del cliente.
+   */
+  readonly alNoEncolarAviso?: (cobroId: string, error: ErrorPuerto) => void;
 };
 
 export type { AlmacenImagenQr, LlamadaAlBanco };
@@ -211,6 +217,9 @@ export function construirPuertos(
       cobros,
       evidencia,
       avisos,
+      ...(opciones.alNoEncolarAviso === undefined
+        ? {}
+        : { alNoEncolarAviso: opciones.alNoEncolarAviso }),
       qr: qr.valor,
       watcher: watcher.valor,
       mensajeria,

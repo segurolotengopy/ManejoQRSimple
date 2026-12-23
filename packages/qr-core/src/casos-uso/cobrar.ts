@@ -83,6 +83,12 @@ export type Dependencias = {
    * memoria alcanza, y nunca se llena.
    */
   readonly avisos: AvisosStore;
+  /**
+   * Qué hacer cuando un aviso no llega a la cola. Opcional: sin esto el fallo
+   * solo viaja en `avisoNoEncolado` y ningún llamador lo registra, que es lo
+   * que dejaba esa pérdida sin rastro. Lo conecta la composición al log.
+   */
+  readonly alNoEncolarAviso?: (cobroId: string, error: ErrorPuerto) => void;
   readonly qr: QrProvider;
   readonly watcher: PaymentWatcher;
   readonly mensajeria: MessagingProvider;
@@ -93,12 +99,12 @@ export type Dependencias = {
  * Lo mínimo para aplicar una transición: guardarla, dejar su evidencia y, si
  * el cobro es de un consumidor y quedó confirmado, encolar su aviso.
  */
-export type DepsPersistencia = Pick<Dependencias, 'cobros' | 'evidencia' | 'avisos'>;
+export type DepsPersistencia = Pick<Dependencias, 'cobros' | 'evidencia' | 'avisos' | 'alNoEncolarAviso'>;
 
 /** Lo que necesita verificar un pago contra el banco y conciliarlo. */
 export type DepsVerificacion = Pick<
   Dependencias,
-  'cobros' | 'evidencia' | 'avisos' | 'watcher' | 'mensajeria' | 'politica'
+  'cobros' | 'evidencia' | 'avisos' | 'alNoEncolarAviso' | 'watcher' | 'mensajeria' | 'politica'
 >;
 
 /**
@@ -216,9 +222,9 @@ const esperaPago = (cobro: Cobro): boolean =>
  * no existe. Al revés —estado guardado y aviso perdido— el consumidor llega
  * al mismo resultado preguntando por `estadoCobro`, que es justamente lo que
  * el contrato le promete (docs/10 §1). Por eso encolar no puede hacer
- * fracasar la transición: si falla, se informa en `avisoNoEncolado`. Hoy
- * ningún llamador lo registra (queda como pendiente en docs/ESTADO.md): el
- * costo es un aviso que no sale, que el consumidor recupera consultando.
+ * fracasar la transición: si falla, se informa en `avisoNoEncolado` y se
+ * llama a `alNoEncolarAviso` para que quede en el log. El costo es un aviso
+ * que no sale, que el consumidor recupera consultando.
  */
 export async function aplicar(
   deps: DepsPersistencia,
@@ -259,6 +265,8 @@ export async function aplicar(
     );
     if (!esExito(encolado)) {
       avisoNoEncolado = encolado.error;
+      // El aviso es tolerable de perder, pero no de perder en silencio.
+      deps.alNoEncolarAviso?.(confirmado.id, encolado.error);
     }
   }
 

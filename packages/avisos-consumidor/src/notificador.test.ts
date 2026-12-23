@@ -1,3 +1,6 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
 import { esExito, type AvisoDeConfirmacion, type Centavos } from '@mqs/qr-core';
 import { describe, expect, it } from 'vitest';
 
@@ -203,5 +206,64 @@ describe('NotificadorHttp', () => {
 
     const r = await notificador.entregar(unAviso());
     expect(JSON.stringify(r)).not.toContain('lo que conteste el consumidor');
+  });
+});
+
+describe('el transporte real (fetch), contra un servidor local', () => {
+  /** Servidor HTTP de prueba en 127.0.0.1; devuelve lo que recibió. */
+  async function servidor(responder: (res: ServerResponse) => void) {
+    const recibidos: { cabeceras: IncomingMessage['headers']; cuerpo: string }[] = [];
+    const http = createServer((req, res) => {
+      const trozos: Buffer[] = [];
+      req.on('data', (t: Buffer) => trozos.push(t));
+      req.on('end', () => {
+        recibidos.push({ cabeceras: req.headers, cuerpo: Buffer.concat(trozos).toString('utf8') });
+        responder(res);
+      });
+    });
+    await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok));
+    const { port } = http.address() as AddressInfo;
+    const destino: Destino = { ...DESTINO, url: `http://127.0.0.1:${String(port)}/avisos` };
+    return {
+      destino,
+      recibidos,
+      cerrar: () => new Promise<void>((ok) => http.close(() => { ok(); })),
+    };
+  }
+
+  it('entrega firmado: el cuerpo y la firma que llegan se verifican con el secreto', async () => {
+    const s = await servidor((res) => res.writeHead(204).end());
+    try {
+      const r = await new NotificadorHttp(new Map([['novuchat', s.destino]]), () => AHORA).entregar(unAviso());
+      expect(esExito(r) && r.valor).toBe('ENTREGADO');
+      const recibido = s.recibidos[0];
+      const firma = recibido?.cabeceras[CABECERA_FIRMA.toLowerCase()];
+      expect(typeof firma === 'string' && recibido !== undefined && verificarFirma(recibido.cuerpo, firma, SECRETO, AHORA)).toBe(true);
+    } finally {
+      await s.cerrar();
+    }
+  });
+
+  it('un 3xx es un fallo: no se sigue la redirección, ni se manda el aviso a otro lado', async () => {
+    const s = await servidor((res) => {
+      res.writeHead(302, { Location: "http://127.0.0.1:1/otro" }).end();
+    });
+    try {
+      const r = await new NotificadorHttp(new Map([['novuchat', s.destino]]), () => AHORA).entregar(unAviso());
+      expect(esExito(r)).toBe(false);
+      expect(s.recibidos).toHaveLength(1);
+    } finally {
+      await s.cerrar();
+    }
+  });
+
+  it('un 500 es un fallo reintentable', async () => {
+    const s = await servidor((res) => res.writeHead(500).end('x'.repeat(1000)));
+    try {
+      const r = await new NotificadorHttp(new Map([['novuchat', s.destino]]), () => AHORA).entregar(unAviso());
+      expect(!esExito(r) && r.error.tipo).toBe('INDISPONIBLE');
+    } finally {
+      await s.cerrar();
+    }
   });
 });

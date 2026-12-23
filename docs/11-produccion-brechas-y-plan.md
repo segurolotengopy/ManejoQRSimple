@@ -59,7 +59,11 @@
 > contador de ventana fija, que permitiría el doble del tope) y tiene un límite propio de 5 s. Si el
 > contador no responde o su documento está corrupto, `POST /api/v1/cobros` responde `503
 > SERVICIO_NO_DISPONIBLE` y no pide el QR al banco ni gasta cupo de la prueba. Los valores (60 por
-> hora, techo 500) no cambiaron. De G7 queda sin construir lo demás: la corrida de la prueba, el
+> hora, techo 500) no cambiaron. **Residuales conocidos de 4E (dueño: Claude, 2026-12-23):** (1) la cola por
+> clave no tiene tope de llamadas en espera, así que con el contador caído un 503 puede tardar hasta N×5 s
+> con N pedidos simultáneos del mismo consumidor; falta un tope por clave que devuelva `INDISPONIBLE` al
+> pasarse. (2) Al vencer el límite no se cancela la transacción vencida (B2): puede completarse después y
+> gastar un lugar sin que se haya emitido nada. De G7 queda sin construir lo demás: la corrida de la prueba, el
 > buffer de logs y las imágenes (4J).
 
 # Bloque 4 «pase a producción»: análisis de brechas (ManejoQRSimple, 2026-10-01)

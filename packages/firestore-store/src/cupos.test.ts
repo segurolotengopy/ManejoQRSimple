@@ -238,6 +238,36 @@ describe('CupoFirestore: cola por clave dentro del proceso', () => {
     expect(store.clavesEnCola).toBe(0);
   });
 
+  it('la limpieza de una llamada no borra la cola de las que vinieron después', async () => {
+    const { db, iniciadas, pendientes, maximo } = conTransaccionesManuales();
+    const store = new CupoFirestore(db, 60_000);
+    const a = store.consumir('novuchat', AHORA, HORA, 60);
+    const b = store.consumir('novuchat', new Date(AHORA.getTime() + 1), HORA, 60);
+    await vaciar();
+    expect(iniciadas).toHaveLength(1);
+
+    // A termina y B arranca; la limpieza de A corre mientras B sigue en curso.
+    pendientes.shift()?.resolver();
+    await a;
+    await vaciar();
+    expect(iniciadas).toHaveLength(2);
+
+    // C llega con B todavía en curso: tiene que esperar a B, no arrancar ya.
+    const c = store.consumir('novuchat', new Date(AHORA.getTime() + 2), HORA, 60);
+    await vaciar();
+    expect(iniciadas).toHaveLength(2);
+
+    pendientes.shift()?.resolver();
+    await b;
+    await vaciar();
+    expect(iniciadas).toHaveLength(3);
+    pendientes.shift()?.resolver();
+    expect((await c).ok).toBe(true);
+    expect(maximo()).toBe(1);
+    await vaciar();
+    expect(store.clavesEnCola).toBe(0);
+  });
+
   it('el límite cuenta desde que la llamada empieza a ejecutarse, no desde que espera', async () => {
     vi.useFakeTimers();
     const { db } = conTransaccionesManuales();

@@ -70,7 +70,10 @@ sobrevive a los reinicios de la API; si no responde, `crearCobro` responde `503`
 un 503 posterior al contador (por ejemplo, del banco). Incluso un 503 por vencimiento del
 propio contador puede haber gastado un lugar (la transacción pudo completarse después de que
 la API dejó de esperar), así que reintentar puede acercar al `429`: no hay que reintentar en
-bucle.
+bucle. Además, las llamadas de un mismo consumidor se ponen en cola en cada proceso y cada una
+tiene su propio límite de 5 s: con el contador caído, un `503` puede tardar más de 5 s (hasta
+N×5 s con N pedidos simultáneos). Conviene que el cliente use un plazo propio y no asuma que el
+`503` llega rápido.
 
 **Ningún token puede valer para dos identidades.** Si el del dueño y el de un
 consumidor —o los de dos consumidores— fueran iguales, la API no arranca: uno

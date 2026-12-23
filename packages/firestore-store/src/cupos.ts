@@ -16,6 +16,15 @@
  * completo), y una transacción que no responde dentro de `limiteMs` termina en
  * `INDISPONIBLE` en vez de colgar el pedido. Los mensajes son fijos: no llevan
  * el texto de la causa.
+ *
+ * **Cola por clave dentro del proceso.** Una ráfaga del mismo consumidor (5 a 20
+ * pedidos simultáneos) compite por un único documento: las transacciones se
+ * pisan, se reintentan, vencen el límite y dan 503 gastando lugares sin emitir
+ * nada. Por eso las llamadas a `consumir` de una misma clave se ejecutan de a
+ * una en este proceso, en orden de llegada, y solo entonces se abre la
+ * transacción. El límite de `limiteMs` cuenta desde que la llamada empieza a
+ * ejecutarse, no desde que espera su turno. Entre procesos distintos la
+ * transacción sigue siendo la que garantiza el tope.
  */
 
 import {
@@ -48,7 +57,37 @@ export class CupoFirestore implements CupoStore {
     private readonly limiteMs: number = LIMITE_POR_DEFECTO_MS,
   ) {}
 
-  async consumir(
+  /** Cola de cada clave: el último eslabón de la cadena. Se limpia al vaciarse. */
+  private readonly colas = new Map<string, Promise<void>>();
+
+  /** Cuántas claves tienen llamadas en curso o esperando. Para las pruebas de fugas. */
+  get clavesEnCola(): number {
+    return this.colas.size;
+  }
+
+  consumir(
+    clave: string,
+    ahora: Date,
+    ventanaMs: number,
+    maximo: number,
+  ): Promise<Resultado<boolean, ErrorPuerto>> {
+    const anterior = this.colas.get(clave) ?? Promise.resolve();
+    // Nunca rechaza: cualquier excepción inesperada es un fallo cerrado, y un
+    // fallo de esta llamada no rompe la cola de las siguientes.
+    const mia = anterior
+      .then(() => this.ejecutar(clave, ahora, ventanaMs, maximo))
+      .catch((causa: unknown): Resultado<boolean, ErrorPuerto> => fallo(errorDeFirestore(causa)));
+    const eslabon = mia.then(() => undefined);
+    this.colas.set(clave, eslabon);
+    void eslabon.then(() => {
+      if (this.colas.get(clave) === eslabon) {
+        this.colas.delete(clave);
+      }
+    });
+    return mia;
+  }
+
+  private async ejecutar(
     clave: string,
     ahora: Date,
     ventanaMs: number,

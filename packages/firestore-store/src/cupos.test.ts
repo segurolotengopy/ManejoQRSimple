@@ -142,3 +142,140 @@ describe('CupoFirestore sin emulador', () => {
     expect(escritos).toHaveLength(1);
   });
 });
+
+describe('CupoFirestore: cola por clave dentro del proceso', () => {
+  type Pendiente = { resolver: () => void; rechazar: (e: unknown) => void };
+
+  /** Un Firestore cuyas transacciones quedan abiertas hasta que el test las suelte. */
+  function conTransaccionesManuales() {
+    const iniciadas: string[] = [];
+    const pendientes: Pendiente[] = [];
+    let activas = 0;
+    let maximoSimultaneas = 0;
+    const db = {
+      collection: () => ({ doc: (clave: string) => ({ id: clave }) }),
+      runTransaction: (fn: (tx: DobleTx) => Promise<unknown>) => {
+        activas += 1;
+        maximoSimultaneas = Math.max(maximoSimultaneas, activas);
+        let id = '';
+        const tx: DobleTx = {
+          get: (ref?: unknown) => {
+            id = (ref as { id: string }).id;
+            iniciadas.push(id);
+            return Promise.resolve({ exists: false, data: () => undefined });
+          },
+          set: () => undefined,
+        };
+        return new Promise((resolver, rechazar) => {
+          void fn(tx).then((r) => {
+            pendientes.push({
+              resolver: () => {
+                activas -= 1;
+                resolver(r);
+              },
+              rechazar: (e) => {
+                activas -= 1;
+                rechazar(e instanceof Error ? e : new Error('rechazo'));
+              },
+            });
+          });
+        });
+      },
+    } as unknown as Firestore;
+    return { db, iniciadas, pendientes, maximo: () => maximoSimultaneas };
+  }
+
+  const vaciar = async () => {
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  };
+
+  it('las llamadas de la misma clave se ejecutan de a una y en orden de llegada', async () => {
+    const { db, iniciadas, pendientes, maximo } = conTransaccionesManuales();
+    const store = new CupoFirestore(db, 60_000);
+    const llamadas = [1, 2, 3].map((i) =>
+      store.consumir('novuchat', new Date(AHORA.getTime() + i), HORA, 60),
+    );
+    await vaciar();
+    expect(iniciadas).toEqual(['novuchat']);
+    pendientes.shift()?.resolver();
+    await vaciar();
+    expect(iniciadas).toHaveLength(2);
+    pendientes.shift()?.resolver();
+    await vaciar();
+    pendientes.shift()?.resolver();
+    const resultados = await Promise.all(llamadas);
+    expect(resultados.every((r) => r.ok)).toBe(true);
+    expect(iniciadas).toHaveLength(3);
+    expect(maximo()).toBe(1);
+  });
+
+  it('las claves distintas no se esperan entre sí', async () => {
+    const { db, iniciadas, pendientes } = conTransaccionesManuales();
+    const store = new CupoFirestore(db, 60_000);
+    const a = store.consumir('uno', AHORA, HORA, 60);
+    const b = store.consumir('otro', AHORA, HORA, 60);
+    await vaciar();
+    expect([...iniciadas].sort()).toEqual(['otro', 'uno']);
+    for (const p of pendientes) {
+      p.resolver();
+    }
+    await Promise.all([a, b]);
+  });
+
+  it('un fallo no bloquea las llamadas siguientes y la cola se limpia', async () => {
+    const { db, iniciadas, pendientes } = conTransaccionesManuales();
+    const store = new CupoFirestore(db, 60_000);
+    const primera = store.consumir('novuchat', AHORA, HORA, 60);
+    const segunda = store.consumir('novuchat', new Date(AHORA.getTime() + 1), HORA, 60);
+    await vaciar();
+    pendientes.shift()?.rechazar(Object.assign(new Error('x'), { code: 14 }));
+    expect(esFallo(await primera)).toBe(true);
+    await vaciar();
+    expect(iniciadas).toHaveLength(2);
+    pendientes.shift()?.resolver();
+    expect(await segunda).toEqual({ ok: true, valor: true });
+    await vaciar();
+    expect(store.clavesEnCola).toBe(0);
+  });
+
+  it('el límite cuenta desde que la llamada empieza a ejecutarse, no desde que espera', async () => {
+    vi.useFakeTimers();
+    const { db } = conTransaccionesManuales();
+    const store = new CupoFirestore(db, 5_000);
+    // La primera nunca se suelta: vence a los 5 s. La segunda esperó 5 s en la cola.
+    const primera = store.consumir('novuchat', AHORA, HORA, 60);
+    let segundaResuelta = false;
+    const segunda = store.consumir('novuchat', AHORA, HORA, 60).then((r) => {
+      segundaResuelta = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(esFallo(await primera)).toBe(true);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(segundaResuelta).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const r = await segunda;
+    expect(esFallo(r) && r.error.tipo).toBe('INDISPONIBLE');
+  });
+
+  it('una excepción inesperada al empezar es un fallo y no rompe la cola', async () => {
+    let llamadas = 0;
+    const db = {
+      collection: () => {
+        llamadas += 1;
+        if (llamadas === 1) throw new Error('boom');
+        return { doc: () => ({ id: 'x' }) };
+      },
+      runTransaction: (fn: (tx: DobleTx) => Promise<unknown>) =>
+        fn({
+          get: () => Promise.resolve({ exists: false, data: () => undefined }),
+          set: () => undefined,
+        }),
+    } as unknown as Firestore;
+    const store = new CupoFirestore(db);
+    expect(esFallo(await store.consumir('novuchat', AHORA, HORA, 60))).toBe(true);
+    expect(await store.consumir('novuchat', AHORA, HORA, 60)).toEqual({ ok: true, valor: true });
+    await vaciar();
+    expect(store.clavesEnCola).toBe(0);
+  });
+});

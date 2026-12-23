@@ -91,6 +91,35 @@ describe('CupoFirestore', () => {
     expect(Array.isArray(marcas) ? marcas.length : -1).toBe(3);
   });
 
+  it('una ráfaga de 20 pedidos de una instancia con el límite por defecto entra completa', async () => {
+    // Regresión: sin cola por clave, las transacciones se pisaban, vencían los
+    // 5 s, daban 503 y gastaban lugares sin emitir nada.
+    const store = new CupoFirestore(db);
+    const resultados = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => store.consumir('rafaga', new Date(AHORA.getTime() + i), HORA, 60)),
+    );
+    expect(resultados.filter((r) => esExito(r) && r.valor)).toHaveLength(20);
+    const doc = await db.collection(COLECCION_CUPOS).doc('rafaga').get();
+    const marcas: unknown = doc.data()?.['marcas'];
+    expect(Array.isArray(marcas) ? marcas.length : -1).toBe(20);
+  });
+
+  it('10 pedidos simultáneos desde 2 instancias (5 cada una) terminan sin fallos', async () => {
+    const a = new CupoFirestore(db);
+    const b = new CupoFirestore(otraDb);
+    const resultados = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        (i % 2 === 0 ? a : b).consumir('dos-instancias', new Date(AHORA.getTime() + i), HORA, 60),
+      ),
+    );
+    const fallos = resultados.filter((r) => esFallo(r)).length;
+    expect(fallos).toBe(0);
+    expect(resultados.filter((r) => esExito(r) && r.valor)).toHaveLength(10);
+    const doc = await db.collection(COLECCION_CUPOS).doc('dos-instancias').get();
+    const marcas: unknown = doc.data()?.['marcas'];
+    expect(Array.isArray(marcas) ? marcas.length : -1).toBe(10);
+  });
+
   it('un documento corrupto da fallo y queda intacto', async () => {
     const ref = db.collection(COLECCION_CUPOS).doc('corrupto');
     await ref.set({ marcas: 'basura' });

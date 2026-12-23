@@ -67,7 +67,10 @@ queda pagable hasta la medianoche y cientos no se alcanzan a anular. Pasado el
 cupo, `crearCobro` responde `429 CUPO_POR_HORA_AGOTADO`. El contador es compartido y
 sobrevive a los reinicios de la API; si no responde, `crearCobro` responde `503` y no emite.
 **Cada intento gasta cupo**, también el reintento de un pedido idempotente o el que sigue a
-un 503 posterior al contador (por ejemplo, del banco).
+un 503 posterior al contador (por ejemplo, del banco). Incluso un 503 por vencimiento del
+propio contador puede haber gastado un lugar (la transacción pudo completarse después de que
+la API dejó de esperar), así que reintentar puede acercar al `429`: no hay que reintentar en
+bucle.
 
 **Ningún token puede valer para dos identidades.** Si el del dueño y el de un
 consumidor —o los de dos consumidores— fueran iguales, la API no arranca: uno

@@ -1,3 +1,4 @@
+import { CupoFirestore } from '@mqs/firestore-store';
 import { CupoEnMemoria, esExito, type Centavos } from '@mqs/qr-core';
 import { describe, expect, it } from 'vitest';
 
@@ -124,6 +125,8 @@ describe('persistencia', () => {
     const dbFalsa = { collection: () => ({}) } as unknown as OpcionesComposicion['db'];
     const r = armar({}, dbFalsa);
     expect(esExito(r) && r.valor.resumen).toContain('persistencia=firestore');
+    // El cupo tiene que ser el compartido: uno en memoria se reinicia con la API.
+    expect(esExito(r) && r.valor.cupos instanceof CupoFirestore).toBe(true);
   });
 });
 

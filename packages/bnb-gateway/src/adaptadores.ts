@@ -37,6 +37,8 @@ export const VIGENCIA_MAXIMA_BNB_MS = 24 * 3_600_000;
 const REFERENCIA_BNB = /^\d{1,15}$/;
 
 export class QrProviderBnb implements QrProvider {
+  readonly origen = 'api-bnb' as const;
+
   constructor(
     private readonly cliente: ClienteBnb,
     private readonly reloj: () => Date = () => new Date(),
@@ -74,7 +76,7 @@ export class QrProviderBnb implements QrProvider {
       referenciaProveedor: qrId,
       emitidoEn,
       venceEn: solicitud.venceEn,
-      origen: 'api-bnb',
+      origen: this.origen,
       imagenRef,
       hashImagen,
     });

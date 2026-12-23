@@ -43,6 +43,15 @@
 > antes de cada operación que escriba y responder 503; falta evaluar el costo en lecturas por
 > petición. Lo respaldan la capa de conciliación (un abono simulado sobre un QR real va a revisión) y
 > el rechazo de `QrProviderSimulado.anular` sobre referencias que no emitió.
+>
+> **4B2-bis (el punto 5, en lo que toca a la anulación) está cerrado.** La constancia de anulación
+> (`QrAnulado`) y el puerto `QrProvider` declaran su riel (`OrigenQr`): un proveedor de otro riel no
+> anula el QR del banco real aunque conteste éxito para la misma referencia. El control es doble:
+> `anularEnProveedor` compara el riel del proveedor con el del QR **antes** de llamar al banco, y la
+> máquina de estados lo compara de nuevo contra el QR vigente del cobro (error
+> `ANULACION_DE_OTRO_RIEL`, que la API traduce a 409). El filtro por prefijo `mock-qr-` del simulado y
+> la comprobación de formato del BNB se conservan como segunda capa. Lo que sigue sin construir es la
+> relectura de la marca de la base en cada petición que escribe.
 
 # Bloque 4 «pase a producción»: análisis de brechas (ManejoQRSimple, 2026-10-01)
 

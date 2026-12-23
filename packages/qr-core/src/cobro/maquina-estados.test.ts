@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { esExito, esFallo, exito } from '../comun/resultado.js';
 import { aceptarAbono, type AbonoAceptado } from './aceptacion.js';
 import { anularEnProveedor } from './anulacion.js';
+import type { OrigenQr } from './cobro.js';
 import {
   conciliar,
   POLITICA_POR_DEFECTO,
@@ -17,9 +18,12 @@ import { transicionar, type EventoCobro, type QrAnulado, type TipoEvento } from 
  * Constancia de anulación real, por la única vía que existe. En los tests el
  * anulador es un doble que siempre dice que sí.
  */
-async function constancia(referenciaProveedor: string): Promise<QrAnulado> {
-  const anulador = { anular: () => Promise.resolve(exito(undefined)) };
-  const r = await anularEnProveedor(anulador, { referenciaProveedor }, T0);
+async function constancia(
+  referenciaProveedor: string,
+  origen: OrigenQr = 'api-baneco',
+): Promise<QrAnulado> {
+  const anulador = { origen, anular: () => Promise.resolve(exito(undefined)) };
+  const r = await anularEnProveedor(anulador, { referenciaProveedor, origen }, T0);
   if (!esExito(r)) {
     throw new Error('el anulador de prueba no falla');
   }
@@ -40,6 +44,8 @@ function abonoAceptado(cobroId: string): AbonoAceptado {
 const ANULACION = await constancia('qr-000001');
 /** De una versión anterior: no deja muerto al QR vigente. */
 const ANULACION_DE_OTRO_QR = await constancia('qr-anterior');
+/** Misma referencia que el QR de fixture, pero anulada por el riel simulado. */
+const DE_SIMULADO = await constancia('qr-000001', 'simulado');
 
 /** Una detección que concilia contra el cobro por defecto. */
 const deteccionValida = registrarDeteccion({
@@ -225,7 +231,7 @@ describe('un QR pagable no se suelta sin anularlo en el proveedor (Baneco C4)', 
     // Test de compilación, como el de ConciliacionAprobada: si el tipo dejara
     // de estar marcado, `@ts-expect-error` sobraría y el typecheck fallaría.
     // @ts-expect-error falta la marca nominal: solo sale de anularEnProveedor().
-    const falsa: QrAnulado = { referenciaProveedor: 'qr-000001', anuladoEn: T0 };
+    const falsa: QrAnulado = { referenciaProveedor: 'qr-000001', anuladoEn: T0, origen: 'api-baneco' };
     expect(falsa.referenciaProveedor).toBe('qr-000001');
   });
 
@@ -274,6 +280,45 @@ describe('un QR pagable no se suelta sin anularlo en el proveedor (Baneco C4)', 
     expect(esExito(r) && r.valor.evidencia.datos).toMatchObject({
       qrAnulado: 'qr-000001',
       anuladoEn: T0.toISOString(),
+      origenAnulacion: 'api-baneco',
+    });
+  });
+
+  describe('la constancia es del riel del QR', () => {
+    // Misma referencia, otro riel: un proveedor simulado que «anula» la
+    // referencia de un QR real no deja muerto el QR del banco.
+    const deSimulado = DE_SIMULADO;
+    const error = {
+      tipo: 'ANULACION_DE_OTRO_RIEL',
+      origenQr: 'api-baneco',
+      origenAnulacion: 'simulado',
+    } as const;
+
+    it('QR_VENCIDO la rechaza', () => {
+      const r = transicionar(
+        unCobroEn('ENVIADO'),
+        { tipo: 'QR_VENCIDO', anulacion: deSimulado, origen: 'sistema' },
+        T0,
+      );
+      expect(r).toEqual({ ok: false, error });
+    });
+
+    it('VENTANA_AGOTADA la rechaza', () => {
+      const r = transicionar(
+        unCobroEn('COMPROBANTE_RECIBIDO'),
+        { tipo: 'VENTANA_AGOTADA', anulacion: deSimulado, origen: 'sistema' },
+        T0,
+      );
+      expect(r).toEqual({ ok: false, error });
+    });
+
+    it('ANULADO la rechaza', () => {
+      const r = transicionar(
+        unCobroEn('ENVIADO'),
+        { tipo: 'ANULADO', motivo: 'x', anulacion: deSimulado, origen: 'accion-manual' },
+        T0,
+      );
+      expect(r).toEqual({ ok: false, error });
     });
   });
 });

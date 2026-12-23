@@ -12,6 +12,7 @@ import {
   AbonosSinConciliarEnMemoria,
   AvisosEnMemoria,
   CobroRepositoryEnMemoria,
+  CupoEnMemoria,
   EvidenceStoreEnMemoria,
   MessagingProviderEnMemoria,
   POLITICA_POR_DEFECTO,
@@ -26,6 +27,7 @@ import {
   idDeCobroDeConsumidor,
   type Centavos,
   type Cobro,
+  type CupoStore,
   type QrProvider,
   type SolicitudQr,
 } from '@mqs/qr-core';
@@ -83,6 +85,7 @@ function armar(qr: QrProvider = new QrProviderEnMemoria(() => AHORA)) {
     evidencia,
     horasDeVigenciaPorDefecto: 72,
     ahora: () => AHORA,
+    cupoConsumidores: cupoDeConsumidores({}, new CupoEnMemoria()),
   };
   return { ctx, watcher, cobros, evidencia };
 }
@@ -592,7 +595,11 @@ describe('cupo por consumidor y por hora', () => {
     const base = armar();
     return {
       ...base,
-      ctx: { ...base.ctx, cupoConsumidores: cupoDeConsumidores({ CONSUMIDOR_MAX_QRS_POR_HORA: String(porHora) }) },
+      ctx: { ...base.ctx, cupoConsumidores: cupoDeConsumidores(
+          { CONSUMIDOR_MAX_QRS_POR_HORA: String(porHora) },
+          new CupoEnMemoria(),
+        ),
+      },
     };
   }
 
@@ -616,6 +623,86 @@ describe('cupo por consumidor y por hora', () => {
     // El otro consumidor no paga el bucle del primero.
     expect((await crear(ctx, TOKEN_B, { ...COBRO, referenciaExterna: 'r3' })).status).toBe(201);
   });
+});
+
+describe('el cupo es compartido y falla cerrado', () => {
+  function conStore(store: CupoStore, porHora = 60) {
+    const base = armar();
+    return {
+      ...base,
+      ctx: {
+        ...base.ctx,
+        cupoConsumidores: cupoDeConsumidores({ CONSUMIDOR_MAX_QRS_POR_HORA: String(porHora) }, store),
+      },
+    };
+  }
+
+  it('dos contextos sobre el mismo almacén comparten el tope', async () => {
+    // Dos instancias de la API, o una reiniciada, sobre el mismo contador.
+    const compartido = new CupoEnMemoria();
+    const a = conStore(compartido, 2);
+    const b = conStore(compartido, 2);
+    expect((await crear(a.ctx, TOKEN_A, { ...COBRO, referenciaExterna: 'r1' })).status).toBe(201);
+    expect((await crear(b.ctx, TOKEN_A, { ...COBRO, referenciaExterna: 'r2' })).status).toBe(201);
+    const tercero = await crear(a.ctx, TOKEN_A, { ...COBRO, referenciaExterna: 'r3' });
+    expect(tercero.status).toBe(429);
+    expect(codigoDe(tercero)).toBe('CUPO_POR_HORA_AGOTADO');
+    expect((await crear(b.ctx, TOKEN_A, { ...COBRO, referenciaExterna: 'r4' })).status).toBe(429);
+  });
+
+  it.each([true, false])(
+    'un contador que falla (reintentable: %s) da 503 sin detalle y no emite ni crea nada',
+    async (reintentable) => {
+      const roto: CupoStore = {
+        consumir: () =>
+          Promise.resolve(
+            fallo({
+              tipo: reintentable ? 'INDISPONIBLE' : 'RESPUESTA_INVALIDA',
+              mensaje: 'Firestore falló en el contador de cupos',
+              reintentable,
+              codigoProveedor: '14',
+            }),
+          ),
+      };
+      let emisiones = 0;
+      const qr: QrProvider = {
+        origen: 'api-baneco',
+        emitir: () => {
+          emisiones += 1;
+          return new QrProviderEnMemoria(() => AHORA).emitir({
+            cobroId: 'x',
+            montoCentavos: monto(100),
+            venceEn: new Date(AHORA.getTime() + 3_600_000),
+            concepto: 'x',
+            qrVersion: 1,
+            origenEsperado: 'api-baneco',
+          });
+        },
+        anular: () => Promise.resolve(exito(undefined)),
+      };
+      const base = armar(qr);
+      const modo = leerModoPrueba({ PRUEBA_MAX_QRS: '5' }, 'qr=mock watcher=mock');
+      if (!esExito(modo)) throw new Error('modo de prueba inválido');
+      const registro = new RegistroEventos();
+      const ctx = {
+        ...base.ctx,
+        prueba: modo.valor,
+        registro,
+        cupoConsumidores: cupoDeConsumidores({}, roto),
+      };
+
+      const r = await crear(ctx, TOKEN_A, { ...COBRO, monto: '1.00' });
+
+      expect(r.status).toBe(503);
+      expect(codigoDe(r)).toBe('SERVICIO_NO_DISPONIBLE');
+      expect((r.cuerpo as { error: Record<string, unknown> }).error['detalle']).toBeUndefined();
+      expect(emisiones).toBe(0);
+      expect(modo.valor.corrida.intentos).toBe(0);
+      const guardados = await base.cobros.listarRecientes(10);
+      expect(esExito(guardados) && guardados.valor.length).toBe(0);
+      expect(registro.listar().some((l) => l.nivel === 'error' && l.origen === 'api')).toBe(true);
+    },
+  );
 });
 
 describe('lo que el contrato no filtra hacia afuera', () => {

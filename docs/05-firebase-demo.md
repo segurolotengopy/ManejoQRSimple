@@ -153,10 +153,20 @@ Se configura así, y así se comprueba antes de la primera publicación.
 La lista de roles de despliegue no está comprobada: si la primera publicación falla con 403,
 se agrega solo el permiso que nombre el error.
 
-**Pendientes (no bloquean; dueño: sesión «Análisis BNB», antes de publicar):** comprobar si el
-entorno permite a un administrador saltarse al revisor (`can_admins_bypass`) y desactivarlo; si
-`firebase deploy` se detiene por la política de limpieza de Artifact Registry, crearla y repetir;
-quitar el rol Editor a la cuenta por defecto de Compute (el despliegue puede actuar como ella).
+**Publicado el 2026-12-10 en `us-east1`** (secreto y función creados, reglas e índices publicados).
+Lo que pasó y quedó hecho:
+
+- La primera publicación falló por `iam.serviceAccounts.ActAs` sobre la cuenta de App Engine
+  (`firebase-tools` lo exige): se dio `roles/iam.serviceAccountUser` a `gh-bnb-despliegue` sobre esa
+  cuenta y se le quitó el rol Editor.
+- La segunda terminó con error por falta de política de limpieza de Artifact Registry: se creó en
+  `gcf-artifacts` (`us-east1`), borra imágenes de más de 1 día.
+- La herramienta de Firebase habilitó por su cuenta la API `firebaseextensions.googleapis.com`.
+- El rol `secretmanager.admin` de `gh-bnb-secreto` se retiró tras crear el secreto.
+
+**Pendientes (no bloquean):** quitar el rol Editor a la cuenta por defecto de Compute (hoy compila
+la función; antes necesita un rol de reemplazo mínimo); decidir la recuperación a un punto en el
+tiempo de Firestore; comprobar `can_admins_bypass` del entorno `bnb-aviso`.
 
 **Volver atrás:** quitar a `allUsers` el rol `roles/run.invoker` del servicio
 corta el acceso al instante; luego se deshabilitan el proveedor de identidad y

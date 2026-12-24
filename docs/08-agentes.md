@@ -7,7 +7,7 @@ Code en el repositorio; verificar con `/agents`.
 
 ```
 DISEÑO          ██ arquitecto            decide y documenta (ADR)
-CONSTRUCCIÓN    ██ backend-dev           implementa qr-core/wa-bridge/functions con TDD
+CONSTRUCCIÓN    ██ backend-dev           implementa los paquetes TypeScript (salvo yape-scraper) con TDD
                 ██ scraper-yape          todo lo que toque la consola Yape BCP
                 ██ test-engineer         diseña y audita la batería de tests
 VERIFICACIÓN    ██ code-reviewer         defectos en el diff
@@ -19,15 +19,16 @@ VERIFICACIÓN    ██ code-reviewer         defectos en el diff
 | Agente | Cuándo se invoca | Modelo | Herramientas |
 |---|---|---|---|
 | `arquitecto` | Funcionalidad nueva, cambio de límites entre módulos, elección entre enfoques | opus | lectura + web + Write (solo ADR) |
-| `backend-dev` | Casos de uso, dominio, adaptadores no bancarios, Functions | heredado | lectura, edición, shell |
-| `scraper-yape` | Cualquier cambio en `yape-scraper`, mapeo de la consola, fixtures | opus | lectura, edición, shell |
-| `test-engineer` | Diseño y auditoría de tests, cobertura, tests intermitentes | heredado | lectura, edición, shell |
+| `backend-dev` | Cualquier paquete TypeScript salvo `yape-scraper`: dominio, adaptadores de banco, almacenes, composición, Functions, consola | sonnet | lectura, edición, shell |
+| `scraper-yape` | Cualquier cambio en `yape-scraper`, mapeo de la consola, fixtures | sonnet | lectura, edición, shell |
+| `test-engineer` | Diseño y auditoría de tests, cobertura, tests intermitentes | sonnet | lectura, edición, shell |
 | `security-auditor` | Antes de cada merge a `main`; todo lo que toque conciliación, webhook o secretos | opus | solo lectura + shell |
-| `code-reviewer` | Antes de abrir un PR | heredado | solo lectura |
+| `code-reviewer` | Antes de abrir un PR | opus | lectura + shell |
 
-> «Heredado» = usa el modelo de la sesión. Los agentes en `opus` son aquellos
-> donde un error tiene costo alto y difícil de detectar: diseño, el contrato
-> con un sistema externo frágil (la consola del banco), y seguridad.
+> La fuente de verdad del modelo es el campo `model` de cada archivo en
+> `.claude/agents/`. Los agentes en `opus` son aquellos donde la salida es el
+> veredicto y nadie la vuelve a mirar: diseño, revisión y seguridad. Los de
+> `sonnet` ejecutan lo ya planificado y después pasan pruebas o un revisor.
 > `security-auditor` y `code-reviewer` no pueden editar: auditan, no "arreglan".
 
 Criterios de creación/ajuste de agentes: los de `docs/06-agentes.md` de

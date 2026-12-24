@@ -1,6 +1,6 @@
 ---
 name: backend-dev
-description: Usar para implementar el dominio (qr-core), el puente de mensajería (wa-bridge), las Cloud Functions y la consola demo-web. NO usar para nada que toque la consola bancaria — eso es de scraper-yape.
+description: Usar para implementar cualquier paquete TypeScript del monorepo (dominio, adaptadores de banco, almacenes, composición, Functions, consola) salvo `yape-scraper`. NO usar para nada que toque la consola bancaria — eso es de scraper-yape.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: sonnet
 ---
@@ -15,12 +15,16 @@ test para que pase una implementación.
   se agrega ahí con su validación y sus tests.
 - Montos en centavos enteros (BOB). Validación de todo input externo con Zod en
   el borde; tipos derivados con `z.infer`, no duplicados a mano.
-- Errores: subclases de `AppError` con código estable `MQS-xxxx`. Nunca
-  `throw new Error("...")`.
-- Logs con pino, estructurados, con `cobroId` y `correlationId`. Teléfonos
-  siempre enmascarados: `+591 7** ***56`.
+- Los fallos esperables se devuelven como `Resultado` con un `tipo` explícito
+  (`fallo({ tipo: '…' })` / `exito(…)`; ejemplo en
+  `packages/composicion/src/puertos.ts`), no como excepciones. No existen
+  `AppError` ni códigos `MQS-xxxx`.
+- Logs estructurados con `cobroId` y `correlationId` (hoy una bitácora JSONL
+  propia, sin pino: `docs/06` §3). Teléfonos siempre enmascarados:
+  `+591 7** ***56`.
 - Efectos externos (reloj, aleatoriedad, red) por inyección de dependencias.
-- Un cambio toca un paquete. Si necesita tocar varios, dilo antes.
+- Normalmente un cambio toca un paquete. Si el plan toca varios, se declara en
+  el plan y se respeta la regla de dependencias (`npm run deps:check`).
 - El webhook de comprobantes valida HMAC sobre el raw body ANTES de parsear.
 
 ## Contratos con otros agentes

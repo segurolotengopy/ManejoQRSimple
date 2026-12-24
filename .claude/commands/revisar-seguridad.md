@@ -26,6 +26,12 @@ Revisa específicamente:
   o evidencia?
 - Minimización (T6): ¿datos bancarios o personales de más hacia Firestore o
   logs? ¿Teléfonos enmascarados?
+- Disparadores y consumidores (T9, T12–T17; reglas 1bis, 1ter, 1quater): ¿un
+  webhook, un aviso o un consumidor pueden confirmar un cobro o tocar uno ajeno?
+  ¿Se cumple el checklist de @docs/06-seguridad.md §5?
+- QR y producción (T10, T11): ¿un cobro puede soltar un QR sin la constancia de
+  anulación del banco? ¿Se mantiene la barrera de producción (`QR_PROVIDER` y
+  `PAYMENT_WATCHER` en `baneco`)?
 
 Formato del reporte, por hallazgo:
 `severidad · archivo:línea · escenario de explotación concreto · corrección`

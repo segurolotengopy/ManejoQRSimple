@@ -1,0 +1,9 @@
+# Sonda externa del webhook bnbAviso. Los secretos URL_BASE y PING_CLOUDFLARE
+# NO van aquí: se cargan con `wrangler secret put` (ver README.md).
+name = "sondeo-bnb-aviso"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+crons = ["*/5 * * * *"]

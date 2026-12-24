@@ -15,7 +15,7 @@ de `CLAUDE.md` y la arquitectura de `docs/01-arquitectura.md`.
 - ¿Montos como centavos enteros de punta a punta? ¿Alguna aritmética en float?
 - ¿`any`, `Math.random()`, `===` sobre material sensible, `new Date()` sin
   inyección en el dominio?
-- ¿Errores como `AppError` con código `MQS-xxxx`?
+- ¿Los fallos esperables se devuelven como `Resultado` con `tipo` explícito, sin excepciones sueltas?
 - ¿Tests nuevos que fallan si se revierte la implementación?
 - ¿Lógica de negocio filtrada a React, Functions o adaptadores?
 - ¿`.env.example` y docs actualizados si cambió un contrato o variable?

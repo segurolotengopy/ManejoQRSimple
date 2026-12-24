@@ -25,7 +25,7 @@ import { exito, fallo, type Resultado } from '../comun/resultado.js';
 import type { ConciliacionAprobada, MotivoRechazo } from '../conciliacion/conciliar.js';
 import type { DeteccionDePago } from '../conciliacion/deteccion.js';
 import type { AbonoAceptado } from './aceptacion.js';
-import type { QrAnulado } from './anulacion.js';
+import type { AnulacionDeOtroRiel, QrAnulado } from './anulacion.js';
 import type { Cobro, QrEmitido } from './cobro.js';
 import { esTerminal, type EstadoCobro, type OrigenTransicion } from './estados.js';
 
@@ -155,6 +155,7 @@ export type ErrorTransicion =
       readonly recibida: number;
     }
   | { readonly tipo: 'QR_SIN_ANULAR_EN_PROVEEDOR'; readonly referenciaProveedor: string }
+  | AnulacionDeOtroRiel
   | { readonly tipo: 'ABONO_DE_OTRO_COBRO'; readonly cobroId: string; readonly abonoDe: string };
 
 /** Estados desde los que cada evento puede disparar. Es la tabla de CLAUDE.md. */
@@ -399,11 +400,22 @@ function exigirAnulacion(cobro: Cobro, anulacion: QrAnulado | null): ErrorTransi
   if (anulacion === null || anulacion.referenciaProveedor !== vigente) {
     return { tipo: 'QR_SIN_ANULAR_EN_PROVEEDOR', referenciaProveedor: vigente };
   }
+  if (anulacion.origen !== cobro.qrVigente.origen) {
+    return {
+      tipo: 'ANULACION_DE_OTRO_RIEL',
+      origenQr: cobro.qrVigente.origen,
+      origenAnulacion: anulacion.origen,
+    };
+  }
   return null;
 }
 
 function datosDeAnulacion(anulacion: QrAnulado): Readonly<Record<string, ValorEvidencia>> {
-  return { qrAnulado: anulacion.referenciaProveedor, anuladoEn: anulacion.anuladoEn.toISOString() };
+  return {
+    qrAnulado: anulacion.referenciaProveedor,
+    anuladoEn: anulacion.anuladoEn.toISOString(),
+    origenAnulacion: anulacion.origen,
+  };
 }
 
 /** Todo QR tiene vencimiento explícito y posterior a su emisión (regla #6). */

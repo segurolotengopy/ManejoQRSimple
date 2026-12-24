@@ -82,9 +82,10 @@ export type ContextoApi = {
   readonly registro?: RegistroEventos;
   /**
    * Cuántos QRs por hora puede pedir cada consumidor del contrato (docs/10).
-   * Sin esto, el contrato no tiene tope fuera de la prueba en producción.
+   * Obligatorio: omitirlo no compila, porque sin él el contrato quedaría sin
+   * tope. El contador es compartido y, si no responde, no se emite (503).
    */
-  readonly cupoConsumidores?: CupoDeConsumidores;
+  readonly cupoConsumidores: CupoDeConsumidores;
 };
 
 /** Vista pública de un cobro. Lo que la consola puede ver, y nada más. */

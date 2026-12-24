@@ -12,16 +12,18 @@
  */
 
 import { esExito, exito, fallo, type Resultado } from '../comun/resultado.js';
-import type { Cobro, PropietarioConsumidor, QrEmitido } from '../cobro/cobro.js';
+import type { Cobro, OrigenQr, PropietarioConsumidor, QrEmitido } from '../cobro/cobro.js';
 import type { EstadoCobro } from '../cobro/estados.js';
 import type { RegistroEvidencia } from '../cobro/maquina-estados.js';
 import type { DeteccionDePago } from '../conciliacion/deteccion.js';
 import type { AbonoSinConciliar, ResolucionAbono } from '../revision/abono-sin-conciliar.js';
+import { aplicarCupo } from '../cupo/ventana.js';
 import type { AvisoDeConfirmacion, AvisoPendiente, DesenlaceAviso } from '../avisos/aviso.js';
 import type {
   AbonosSinConciliarStore,
   AvisosStore,
   CobroRepository,
+  CupoStore,
   ErrorPuerto,
   EvidenceStore,
   MessagingProvider,
@@ -42,7 +44,10 @@ export class QrProviderEnMemoria implements QrProvider {
   private readonly anulados = new Set<string>();
 
   /** El reloj se inyecta para que los tests fijen el instante de emisión. */
-  constructor(private readonly reloj: () => Date = () => new Date()) {}
+  constructor(
+    private readonly reloj: () => Date = () => new Date(),
+    readonly origen: OrigenQr = 'api-baneco',
+  ) {}
 
   emitir(solicitud: SolicitudQr): Ok<QrEmitido> {
     this.secuencia += 1;
@@ -56,7 +61,7 @@ export class QrProviderEnMemoria implements QrProvider {
         // de evidencia mostraba un cobro creado después de emitir su QR.
         emitidoEn: this.reloj(),
         venceEn: solicitud.venceEn,
-        origen: solicitud.origenEsperado,
+        origen: this.origen,
         imagenRef: null,
         hashImagen: null,
       }),
@@ -81,10 +86,11 @@ export class QrProviderEnMemoria implements QrProvider {
  * revés). Es el proveedor de los modos `mock` y `simulado` de la composición.
  */
 export class QrProviderSimulado implements QrProvider {
+  readonly origen = 'simulado' as const;
   private readonly interno: QrProviderEnMemoria;
 
   constructor(reloj: () => Date = () => new Date()) {
-    this.interno = new QrProviderEnMemoria(reloj);
+    this.interno = new QrProviderEnMemoria(reloj, 'simulado');
   }
 
   async emitir(solicitud: SolicitudQr): Ok<QrEmitido> {
@@ -424,5 +430,21 @@ export class NotificadorEnMemoria implements NotificadorConsumidor {
   entregar(aviso: AvisoDeConfirmacion): Ok<'ENTREGADO' | 'SIN_DESTINO'> {
     this.entregados.push(aviso);
     return Promise.resolve(exito('ENTREGADO'));
+  }
+}
+
+/**
+ * Cupo por consumidor en memoria. Dos objetos que comparten una instancia
+ * comparten el cupo, como dos procesos que comparten el almacén real.
+ */
+export class CupoEnMemoria implements CupoStore {
+  private readonly marcas = new Map<string, readonly number[]>();
+
+  consumir(clave: string, ahora: Date, ventanaMs: number, maximo: number): Ok<boolean> {
+    const decision = aplicarCupo(this.marcas.get(clave) ?? [], ahora.getTime(), ventanaMs, maximo);
+    if (decision.dentro) {
+      this.marcas.set(clave, decision.marcas);
+    }
+    return Promise.resolve(exito(decision.dentro));
   }
 }

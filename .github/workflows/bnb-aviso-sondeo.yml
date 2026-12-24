@@ -1,0 +1,50 @@
+name: Sondeo del aviso del BNB
+
+# Segunda sonda externa del webhook bnbAviso (la primera es un Worker de Cloudflare,
+# ver docs/Integraciones/bnb/08-monitoreo-externo.md). Hace un GET a la URL base del
+# servicio: sano = 404 sin cuerpo. Reporta a Healthchecks.io. Sin checkout; el log
+# solo muestra código y tamaño, nunca la URL.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bnb-aviso-sondeo
+  cancel-in-progress: false
+
+jobs:
+  sondear:
+    name: Sondear
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: monitoreo
+    steps:
+      - name: GET a la URL base y reporte a Healthchecks
+        env:
+          URL: ${{ secrets.BNB_SONDEO_URL_BASE }}
+          PING: ${{ secrets.BNB_SONDEO_PING_GITHUB }}
+        run: |
+          set -uo pipefail
+          if [ -z "$URL" ] || [ -z "$PING" ]; then
+            echo "::error::faltan los secretos del sondeo"; exit 1
+          fi
+          echo "::add-mask::$URL"
+          echo "::add-mask::$PING"
+          # Sin -S ni -v: ningún mensaje de curl puede traer la URL al log.
+          res="$(curl -s -o /dev/null -w '%{http_code} %{size_download}' --max-time 30 "$URL" 2>/dev/null)" || true
+          [ -n "$res" ] || res="000 0"
+          echo "Respuesta (código y bytes): $res"
+          if [ "$res" = "404 0" ]; then
+            destino="$PING"
+          else
+            destino="$PING/fail"
+          fi
+          curl -s -o /dev/null --max-time 30 --retry 2 "$destino" 2>/dev/null || {
+            echo "::error::no se pudo avisar a Healthchecks"; exit 1
+          }
+          if [ "$res" != "404 0" ]; then
+            echo "::error::respuesta inesperada del servicio"; exit 1
+          fi

@@ -1,4 +1,5 @@
-import { esExito, type Centavos } from '@mqs/qr-core';
+import { CupoFirestore } from '@mqs/firestore-store';
+import { CupoEnMemoria, esExito, type Centavos } from '@mqs/qr-core';
 import { describe, expect, it } from 'vitest';
 
 import { MensajeriaNoConfigurada } from './mensajeria.js';
@@ -19,6 +20,13 @@ function armar(env: Record<string, string | undefined>, db: OpcionesComposicion[
   return construirPuertos({ env, db, mensajeria: new MensajeriaNoConfigurada() });
 }
 
+describe('el cupo por consumidor', () => {
+  it('sin db, los cupos son en memoria', () => {
+    const r = armar({});
+    expect(esExito(r) && r.valor.cupos instanceof CupoEnMemoria).toBe(true);
+  });
+});
+
 describe('selección por variable de entorno', () => {
   it('sin variables, todo es mock: el default no toca el banco', () => {
     const r = armar({});
@@ -38,6 +46,16 @@ describe('selección por variable de entorno', () => {
     if (esExito(r)) {
       expect(r.valor.resumen).toContain('qr=baneco watcher=baneco');
     }
+  });
+
+  it.each(['mock', 'simulado'])('QR_PROVIDER=%s declara el riel simulado', (modo) => {
+    const r = armar({ QR_PROVIDER: modo });
+    expect(esExito(r) && r.valor.deps.qr.origen).toBe('simulado');
+  });
+
+  it('QR_PROVIDER=baneco declara el riel api-baneco', () => {
+    const r = armar({ ...ENTORNO_BANECO, QR_PROVIDER: 'baneco', PAYMENT_WATCHER: 'baneco' });
+    expect(esExito(r) && r.valor.deps.qr.origen).toBe('api-baneco');
   });
 
   it('permite combinar: QR de mock, watcher del banco', () => {
@@ -107,6 +125,8 @@ describe('persistencia', () => {
     const dbFalsa = { collection: () => ({}) } as unknown as OpcionesComposicion['db'];
     const r = armar({}, dbFalsa);
     expect(esExito(r) && r.valor.resumen).toContain('persistencia=firestore');
+    // El cupo tiene que ser el compartido: uno en memoria se reinicia con la API.
+    expect(esExito(r) && r.valor.cupos instanceof CupoFirestore).toBe(true);
   });
 });
 

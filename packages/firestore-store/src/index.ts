@@ -28,6 +28,7 @@ export {
   COLECCION_ABONOS_SIN_CONCILIAR,
 } from './abonos-sin-conciliar.js';
 export { AvisosFirestore, COLECCION_AVISOS } from './avisos.js';
+export { CupoFirestore, COLECCION_CUPOS } from './cupos.js';
 export {
   atribuirCuentaALoAnterior,
   contarSinCuentaDeCobro,

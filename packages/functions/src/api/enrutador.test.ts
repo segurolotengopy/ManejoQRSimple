@@ -2,6 +2,7 @@ import {
   AbonosSinConciliarEnMemoria,
   AvisosEnMemoria,
   CobroRepositoryEnMemoria,
+  CupoEnMemoria,
   EvidenceStoreEnMemoria,
   MessagingProviderEnMemoria,
   POLITICA_POR_DEFECTO,
@@ -21,6 +22,7 @@ import { leerModoPrueba } from '../modo-prueba.js';
 import { RegistroEventos } from '../registro.js';
 import { describe, expect, it, vi } from 'vitest';
 
+import { cupoDeConsumidores } from './cupo-consumidor.js';
 import { enrutar, type VerificadorDeToken } from './enrutador.js';
 import type { ContextoApi } from './handlers.js';
 import type { Metodo, Peticion } from './tipos.js';
@@ -64,6 +66,7 @@ function armar() {
     evidencia,
     horasDeVigenciaPorDefecto: 72,
     ahora: () => AHORA,
+    cupoConsumidores: cupoDeConsumidores({}, new CupoEnMemoria()),
   };
   return { ctx, watcher, mensajeria, evidencia, abonosSinConciliar };
 }
@@ -632,6 +635,7 @@ describe('prueba controlada en producción', () => {
   it('un rechazo del banco trae el detalle técnico para diagnosticar', async () => {
     const base = armar();
     const rechaza: QrProvider = {
+      origen: 'api-baneco',
       emitir: () =>
         Promise.resolve(
           fallo({

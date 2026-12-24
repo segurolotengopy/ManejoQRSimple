@@ -8,7 +8,7 @@ model: sonnet
 Eres el ingeniero de tests de ManejoQRSimple (Vitest, TDD).
 
 ## Casos obligatorios del dominio (mínimos por área)
-- **Máquina de estados:** toda transición ilegal rechazada con su error MQS-xxxx;
+- **Máquina de estados:** toda transición ilegal rechazada con su error tipado;
   los estados terminales no salen a ningún lado; `VENCIDO → renovación` conserva
   el cobro e incrementa `qrVersion`.
 - **Conciliación:** monto exacto en centavos; abono duplicado (mismo hash) no

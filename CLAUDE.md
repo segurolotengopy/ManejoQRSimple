@@ -1,14 +1,20 @@
 # ManejoQRSimple — Cobros por QR Simple (Bolivia)
 
-Sistema **modular** de cobros mediante QR sobre la billetera **Yape (BCP Bolivia)**,
+Sistema **modular** de cobros mediante QR sobre cuentas bancarias de Bolivia,
 bajo el estándar interoperable de pagos QR del BCB. Genera y renueva QRs de cobro,
 los envía a los clientes por WhatsApp (vía **WhatsAppModular**), recibe sus
-comprobantes y **confirma cada pago leyendo la consola web de la billetera**
-mientras no exista una API oficial del banco. Proyecto independiente —
-Bolivia (+591). Dueño: Andres Alberdi.
+comprobantes y **confirma cada pago solo contra el banco**: la consulta
+autenticada a la API oficial de **Banco Económico** (línea principal) y, cuando
+se cablee, del **BNB** (segundo riel); la lectura de la consola web de la
+billetera **Yape (BCP Bolivia)** es la vía de demostración. Proyecto
+independiente — Bolivia (+591). Dueño: Andres Alberdi.
 
-Este es un **entorno de demostración**: no va a producción hasta contar con las
-API oficiales. Las reglas de negocio y de seguridad son reales y completas.
+**Producción** se define como NovuChat cobrando por el contrato `/api/v1`
+(`docs/10`), con poco volumen y un tope de monto (decisión 28 de `docs/ESTADO.md`);
+esa definición no habilita nada por sí sola. Solo va a producción un riel con API
+oficial del banco: el scraper de Yape no. Cada despliegue, gasto o cobro real pide
+su propia autorización de Andres. Las reglas de negocio y de seguridad son reales
+y completas.
 
 **Un cobro marcado como pagado que no existe en el banco es fraude, no un bug.**
 Prioriza corrección y seguridad sobre velocidad, siempre.
@@ -32,6 +38,8 @@ de memoria si pasó tiempo desde la última lectura.
 | `docs/10-contrato-consumidores.md` | Contrato para otros productos (`/api/v1/…`): crear un cobro, saber si se pagó y anularlo, sin conocer el banco. **Ninguna de sus operaciones confirma un pago, y esa ausencia es el contrato.** |
 | `docs/Integraciones/baneco/` | Integración con Banco Económico (**línea principal** desde 2026-08-27): análisis del módulo, preguntas al banco y sus respuestas, manual saneado. La espec. oficial "Api Market v1.3.0" gobierna y vive en `privado-no-gh/` (git-ignored). |
 | `docs/Integraciones/bnb/` | Banco Nacional de Bolivia, **segundo riel**: especificación analizada, preguntas, plan del webhook y del gateway. El PDF del banco no se sube al repo. |
+| `docs/08-agentes.md` | Los agentes del proyecto: cuándo se invoca cada uno, su modelo y sus herramientas. |
+| `docs/11-produccion-brechas-y-plan.md` | Brechas hacia producción, plan para cerrarlas y decisiones pendientes. |
 | `docs/ESTADO.md` | Bitácora de avance. **Leerla al empezar y actualizarla al cerrar cada sesión.** |
 
 La documentación técnica de proveedores externos (BCP, BCB, Meta) va en
@@ -227,11 +235,15 @@ Las integraciones externas viven detrás de interfaces en `packages/qr-core/src/
 
 `QrProvider` · `PaymentWatcher` · `MessagingProvider` · `CobroRepository` · `EvidenceStore` ·
 `AbonosSinConciliarStore` (pagos del cierre diario que no atan a ningún cobro) ·
-`AvisosStore` y `NotificadorConsumidor` (el aviso de confirmación al consumidor, docs/10 §4.6)
+`AvisosStore` y `NotificadorConsumidor` (el aviso de confirmación al consumidor, docs/10 §4.6) ·
+`CupoStore` (cupo de QR por consumidor y ventana; contador compartido entre instancias, falla cerrado)
 
-- `QrProvider`: obtención/renovación del QR de cobro. Demo: carga asistida del QR
-  generado por el dueño en Yape (ver docs/03 §5). Futuro: API oficial del banco.
-- `PaymentWatcher`: detección de abonos. Demo: `yape-scraper`. Futuro: API oficial.
+- `QrProvider`: obtención/renovación del QR de cobro. Producción: API oficial del
+  banco (`baneco-gateway`; `bnb-gateway` queda como segundo riel, aún sin cablear).
+  Demo: carga asistida del QR generado por el dueño en Yape (ver docs/03 §5).
+- `PaymentWatcher`: detección de abonos. Producción: API oficial del banco
+  (`baneco-gateway`; `bnb-gateway` como segundo riel). Demo: `yape-scraper`
+  (adaptador diferido).
   **El dominio no sabe si detrás hay un scraper o una API** — esa es la garantía
   de que la migración no toca reglas de negocio (ADR-002).
 - `MessagingProvider`: envío del QR + datos del cobro y recepción del comprobante.
@@ -240,7 +252,7 @@ Las integraciones externas viven detrás de interfaces en `packages/qr-core/src/
   al SDK de Firebase fuera de los adaptadores.
 
 La selección de adaptador es por variable de entorno (`QR_PROVIDER` / `PAYMENT_WATCHER`,
-valores `mock|baneco|yape`), resuelta en `@mqs/composicion`.
+valores `mock|simulado|baneco|yape`), resuelta en `@mqs/composicion`.
 Mocks y adaptadores reales comparten los mismos tests de contrato en
 `packages/qr-core/src/ports/__tests__/`.
 
@@ -270,17 +282,17 @@ Además de `npm run typecheck && npm run lint && npm test`:
   una implementación.
 - No uses la sesión bancaria real en tests ni en CI. Los tests del scraper corren
   contra fixtures HTML guardadas, jamás contra la consola viva.
-- No despliegues a Firebase (`firebase deploy`) sin pedirlo explícitamente el dueño.
+- No despliegues a Firebase (`firebase deploy`) sin el botón de Andres para ese despliegue concreto; una orden general no alcanza.
 - No inventes campos, endpoints, selectores ni reglas que no estén en los
   documentos fuente. Ante contradicción entre un pedido y estos documentos,
   avisa en vez de improvisar.
 
 ## Delegación entre agentes y costo
 
-La sesión principal orquesta y no codifica tareas extensas por sí misma. El modelo de cada agente está fijado en el campo `model` de su archivo en `.claude/agents/` (esa es la fuente de verdad): **Opus** para planificar y revisar, donde el razonamiento decide el resultado; **Sonnet** para ejecutar lo ya planificado.
+El modelo de cada agente está fijado en el campo `model` de su archivo en `.claude/agents/` (esa es la fuente de verdad): lo decide quién verifica la salida del agente: **Sonnet** cuando después pasan pruebas o un revisor en Opus (ejecutar lo ya planificado); **Opus** cuando la salida es el veredicto, la cifra o el acta y nadie la vuelve a mirar (planificar, revisar, seguridad, actas).
 
-1. Cambio que toca más de un archivo, una regla de negocio, datos persistidos o una integración: `arquitecto` → `backend-dev` / `test-engineer` (y `scraper-yape` para `packages/yape-scraper`) → `code-reviewer` (y `security-auditor` al tocar conciliación, webhooks o sesión bancaria).
-2. Búsquedas amplias en el código: delegar en el agente integrado `Explore` (modelo económico) en vez de leer muchos archivos en la sesión principal.
+1. Delegar cuesta: cada subagente vuelve a leer el contexto y su informe hay que releerlo. Usa `arquitecto` (equivalente al `planificador` global) cuando el cambio exija decisiones de diseño (regla de negocio, datos persistidos, integración, límite entre módulos), y `backend-dev` / `test-engineer` (y `scraper-yape` para `packages/yape-scraper`) para piezas grandes e independientes de un plan ya hecho. Los cambios mecánicos o cortos se hacen directamente. Todo cambio pasa, antes del PR, por `code-reviewer` (un agente que no escribió el cambio; equivale al `revisor-codigo` global), y por `security-auditor` cuando toca conciliación, webhooks, sesión bancaria, secretos, código del scraper, consumidores, autenticación, dependencias o el pipeline.
+2. Búsquedas amplias en el código: delegar en el agente integrado `Explore` (modelo económico) en vez de leer muchos archivos en la sesión principal. Al lanzar subagentes de exploración o de lectura masiva, usar `model: haiku`.
 3. Al delegar, pasar rutas, el plan y el criterio de terminado; no pegar contenido extenso. Cada subagente vuelve a cargar este archivo y lee lo demás por ruta.
 4. No usar el modo rápido (*fast mode*) salvo pedido explícito: cuesta el doble por token.
 5. **Este archivo es estable.** No registrar aquí avances, estado, fechas de sesión ni pendientes. Un `CLAUDE.md` que no cambia entre sesiones permite reutilizar la caché de contexto en la sesión principal y en cada subagente; cada edición la invalida.

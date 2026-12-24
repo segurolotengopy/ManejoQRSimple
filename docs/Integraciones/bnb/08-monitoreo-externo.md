@@ -7,8 +7,8 @@ Dos sondas independientes hacen un `GET` a la URL base del servicio `bnbAviso`
 
 | Sonda | Dónde | Frecuencia | Chequeo en Healthchecks |
 | :---- | :---- | :---- | :---- |
-| Worker de Cloudflare (`tools/sondeo-bnb-aviso/`) | Cloudflare | cada 5 min | `cloudflare`: periodo 5 min, margen 15 min |
-| Workflow `.github/workflows/bnb-aviso-sondeo.yml` | GitHub Actions | cada 15 min | `github`: periodo 15 min, margen 45 min |
+| Worker de Cloudflare (`tools/sondeo-bnb-aviso/`) | Cloudflare | cada 5 min | `bnb-aviso-cloudflare`: periodo 5 min, margen 15 min |
+| Workflow `.github/workflows/bnb-aviso-sondeo.yml` | GitHub Actions | cada 15 min | `bnb-aviso-github`: periodo 15 min, margen 45 min |
 
 Es sano cuando el servicio responde **404, sin cuerpo (0 bytes) y en menos de 30 s**.
 Entonces la sonda llama al ping de éxito; en cualquier otro caso, a `<ping>/fail`.
@@ -47,6 +47,10 @@ contenedor arranca y atiende. Las sondas no conocen ni usan la ruta secreta.
 2. Pausar el chequeo (o desactivar la sonda): debe llegar la alerta de silencio al
    vencer el margen. Reactivar.
 3. Con la URL real, el chequeo vuelve a verde.
+
+## Estado al 2026-12-24
+
+Las dos sondas reportan. Paso 1 de la prueba hecho: llegaron los correos DOWN y UP. Paso 2 (silencio) sin probar.
 
 ## Reversión
 

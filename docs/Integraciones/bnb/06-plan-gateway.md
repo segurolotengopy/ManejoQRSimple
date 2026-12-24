@@ -45,7 +45,7 @@ pago real**, antes de cobrar a clientes.
 
 ## Riesgo: http en el ambiente de test
 
-El ambiente de TEST del BNB solo documenta `http://test.bnb.com.bo`: con `BNB_ENV=test` se admite http (cualquier host), y las credenciales y el token viajan sin cifrar; se pidió HTTPS al banco. En `prod` se exige https sin excepción.
+El ambiente de TEST del BNB solo documenta `http://test.bnb.com.bo`: solo con `BNB_ENV=test` declarado se admite http hacia cualquier host, y las credenciales y el token viajan sin cifrar; se pidió HTTPS al banco. En `prod`, o sin la variable, se exige https salvo hacia `localhost`.
 
 ## Decisiones pendientes
 

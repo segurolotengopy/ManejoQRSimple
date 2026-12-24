@@ -19,17 +19,30 @@ describe('configuración del BNB', () => {
     expect(leerConfigBnb({ ...ENTORNO_FALSO, BNB_TEST_BASE_URL: url }).ok).toBe(false);
   });
 
-  it('admite http solo en localhost y quita la barra final', () => {
+  it('admite http en localhost y quita la barra final', () => {
     const r = leerConfigBnb({ ...ENTORNO_FALSO, BNB_TEST_BASE_URL: 'http://localhost:9999/' });
     expect(r.ok && r.valor.baseUrl).toBe('http://localhost:9999');
   });
 
-  it('en test admite http con cualquier host', () => {
-    const r = leerConfigBnb({ ...ENTORNO_FALSO, BNB_TEST_BASE_URL: 'http://test.banco.invalid/' });
+  it('con BNB_ENV=test admite http con cualquier host', () => {
+    const r = leerConfigBnb({
+      ...ENTORNO_FALSO,
+      BNB_ENV: 'test',
+      BNB_TEST_BASE_URL: 'http://test.banco.invalid/',
+    });
     expect(r.ok && r.valor.baseUrl).toBe('http://test.banco.invalid');
   });
 
-  it('en prod rechaza http, aunque sea localhost no es la excepción del banco', () => {
+  it.each([undefined, '', 'TEST', 'staging'])('con BNB_ENV=%s rechaza http remoto', (ambiente) => {
+    const r = leerConfigBnb({
+      ...ENTORNO_FALSO,
+      BNB_ENV: ambiente,
+      BNB_TEST_BASE_URL: 'http://test.banco.invalid',
+    });
+    expect(r.ok).toBe(false);
+  });
+
+  it('en prod rechaza http remoto', () => {
     const prod = {
       BNB_ENV: 'prod',
       BNB_PROD_ACCOUNT_ID: 'de-mentira',

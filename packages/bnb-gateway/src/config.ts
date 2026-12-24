@@ -51,13 +51,13 @@ export function leerConfigBnb(
 
   const url = requerida('BASE_URL');
   if (!url.ok) return url;
-  const base = validarUrl(url.valor, ambiente);
+  const base = validarUrl(url.valor, entorno['BNB_ENV'] === 'test');
   if (base === null) {
     return fallo({
       tipo: 'VARIABLE_INVALIDA',
       variable: `${prefijo}BASE_URL`,
       motivo:
-        'debe ser https (http solo en localhost o con BNB_ENV=test), sin usuario, clave, query ni fragmento',
+        'debe ser https (http solo en localhost o con BNB_ENV=test declarado), sin usuario, clave, query ni fragmento',
     });
   }
 
@@ -74,7 +74,7 @@ export function leerConfigBnb(
   });
 }
 
-function validarUrl(texto: string, ambiente: AmbienteBnb): string | null {
+function validarUrl(texto: string, esTestDeclarado: boolean): string | null {
   let url: URL;
   try {
     url = new URL(texto);
@@ -82,8 +82,8 @@ function validarUrl(texto: string, ambiente: AmbienteBnb): string | null {
     return null;
   }
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  // El ambiente de TEST del BNB solo documenta http; producción exige https sin excepción.
-  const httpAdmitido = local || ambiente === 'test';
+  // El TEST del BNB solo documenta http: exige BNB_ENV=test escrito, la ausencia no alcanza.
+  const httpAdmitido = local || esTestDeclarado;
   const protocoloValido = url.protocol === 'https:' || (httpAdmitido && url.protocol === 'http:');
   if (!protocoloValido || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
     return null;

@@ -184,3 +184,18 @@ describe('el QR de los modos mock y simulado se declara simulado', () => {
     expect(esExito(emitido) && emitido.valor.origen).toBe('simulado');
   });
 });
+
+describe('alNoEncolarAviso', () => {
+  it('se pasa a las dependencias, y sin él no hay gancho', () => {
+    const gancho = () => undefined;
+    const con = construirPuertos({
+      env: {},
+      db: null,
+      mensajeria: new MensajeriaNoConfigurada(),
+      alNoEncolarAviso: gancho,
+    });
+    const sin = armar({});
+    expect(esExito(con) && con.valor.deps.alNoEncolarAviso).toBe(gancho);
+    expect(esExito(sin) && sin.valor.deps.alNoEncolarAviso).toBeUndefined();
+  });
+});

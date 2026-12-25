@@ -41,7 +41,16 @@ export type ErrorDestino =
   /** Dos variables que normalizan al mismo consumidor: una pisaría a la otra. */
   | { readonly tipo: 'ID_REPETIDO'; readonly consumidorId: string }
   /** Dos consumidores con el mismo secreto, o el secreto igual a un token de la API. */
-  | { readonly tipo: 'SECRETO_COMPARTIDO'; readonly consumidorId: string };
+  | { readonly tipo: 'SECRETO_COMPARTIDO'; readonly consumidorId: string }
+  /**
+   * Hay destino para un consumidor que no tiene token en este mismo entorno.
+   * Casi siempre es un error de tipeo en el nombre de la variable: el aviso
+   * quedaría sin destino y cada cobro de ese consumidor cerraría el suyo como
+   * `SIN_DESTINO`, sin que nada lo señale. Solo se comprueba cuando el entorno
+   * trae algún `CONSUMIDOR_TOKEN_*`: un proceso sin ellos no conoce a los
+   * consumidores y no puede cruzar nada.
+   */
+  | { readonly tipo: 'DESTINO_DE_CONSUMIDOR_DESCONOCIDO'; readonly consumidorId: string };
 
 export type LecturaDestinos =
   | { readonly ok: true; readonly destinos: ReadonlyMap<string, Destino> }
@@ -97,9 +106,16 @@ export function leerDestinos(
   // aceptar un secreto de firma igual a uno. Con el secreto de A igual al token
   // de B, B podría fabricarle avisos válidos a A, y A llamar a la API como B.
   const tokens = new Set<string>();
+  const consumidoresConocidos = new Set<string>();
   for (const [variable, valor] of Object.entries(env)) {
     const texto = valor?.trim() ?? '';
-    if (texto !== '' && (variable.startsWith(PREFIJO_TOKEN) || variable === TOKEN_DEL_DUEÑO)) {
+    if (texto === '') {
+      continue;
+    }
+    if (variable.startsWith(PREFIJO_TOKEN)) {
+      tokens.add(texto);
+      consumidoresConocidos.add(idDeVariable(variable, PREFIJO_TOKEN));
+    } else if (variable === TOKEN_DEL_DUEÑO) {
       tokens.add(texto);
     }
   }
@@ -139,6 +155,9 @@ export function leerDestinos(
       return { ok: false, error: { tipo: 'SECRETO_COMPARTIDO', consumidorId } };
     }
     vistos.set(secreto, consumidorId);
+    if (consumidoresConocidos.size > 0 && !consumidoresConocidos.has(consumidorId)) {
+      return { ok: false, error: { tipo: 'DESTINO_DE_CONSUMIDOR_DESCONOCIDO', consumidorId } };
+    }
 
     destinos.set(consumidorId, { consumidorId, url: parseada.toString(), secreto });
   }
@@ -171,6 +190,8 @@ export function describirErrorDestino(error: ErrorDestino): string {
       return `Hay dos variables de aviso que dan el mismo consumidor "${error.consumidorId}" (el guion bajo y el guion medio se equiparan).`;
     case 'SECRETO_COMPARTIDO':
       return `El secreto de firma del consumidor "${error.consumidorId}" es igual al de otro consumidor o a un token de la API. Cada uno necesita el suyo.`;
+    case 'DESTINO_DE_CONSUMIDOR_DESCONOCIDO':
+      return `Hay destino de aviso para "${error.consumidorId}" pero ningún CONSUMIDOR_TOKEN_ de ese consumidor en este entorno. Revisa que el nombre de la variable no tenga un error de tipeo.`;
     case 'SECRETO_SIN_LLENAR':
       return `El secreto de firma del consumidor "${error.consumidorId}" quedó con el marcador de la plantilla, sin llenar.`;
   }

@@ -139,6 +139,9 @@ async function main(): Promise<number> {
       const { nivel, texto } = describirLlamada(llamada);
       registro.agregar(nivel, 'banco', texto);
     },
+    alNoEncolarAviso: (cobroId, error) => {
+      registro.agregar('error', 'api', `aviso del cobro ${cobroId} no encolado (${error.tipo}); el consumidor lo recupera con estadoCobro`);
+    },
   });
   if (!esExito(puertos)) {
     console.error(`✖ No se pudieron armar los puertos: ${describirError(puertos.error)}`);

@@ -313,7 +313,10 @@ CONSUMIDOR_AVISO_URL_<ID>      https://tu-sistema/avisos/cobros
 CONSUMIDOR_AVISO_SECRETO_<ID>  <32 caracteres o más, al azar>
 ```
 
-Las dos o ninguna, y la URL tiene que ser **https**. Una URL sin secreto
+Las dos o ninguna, y la URL tiene que ser **https**. Y el destino va con el token
+del mismo consumidor: si algún día se retira a un consumidor, se retiran juntos
+su token, su URL y su secreto (un destino sin token cuando hay otros tokens corta
+el arranque). Una URL sin secreto
 mandaría avisos sin firmar, que es peor que no mandarlos: no podrías
 distinguirlos de los que te invente cualquiera que descubra tu URL.
 
@@ -403,6 +406,9 @@ Cuatro cosas que importan:
 
 - **Cualquier 2xx** cuenta como entregado. Cualquier otra cosa —o no
   contestar en 10 segundos— cuenta como fallo.
+- **No seguimos redirecciones.** Un 301/302/307/308 es un fallo, no un desvío:
+  el aviso lleva datos de un cobro y solo va a la URL que nos diste. Si cambiás
+  de dirección, avisanos para actualizarla.
 - **`idEvento` es estable entre reentregas.** Es la clave con la que tenés que
   deduplicar: un reintento trae el mismo `idEvento`, y procesarlo dos veces
   sería entregar dos veces lo que vendiste.
@@ -417,6 +423,11 @@ estuviste caído una semana, lo recibís cuando volvés.
 
 Un 4xx también se reintenta. Un 404 puede ser un despliegue a medio camino, y
 darlo por perdido sería perder el aviso para siempre.
+
+Los avisos se entregan de a uno y con un tope de tiempo por tanda (30 s): si
+tu endpoint tarda, los demás avisos pendientes esperan a la pasada siguiente en
+vez de quedar todos atrás de él. No cambia el orden de garantía: sigue siendo
+«al menos una vez».
 
 #### Cuándo NO te llega
 

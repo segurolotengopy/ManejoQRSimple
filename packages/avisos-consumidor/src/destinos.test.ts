@@ -26,6 +26,36 @@ describe('leerDestinos()', () => {
     expect(r.ok && r.destinos.size).toBe(0);
   });
 
+  it('un destino sin token de ese consumidor en el mismo entorno corta el arranque', () => {
+    // Casi siempre es un typo en el nombre: NOVUCHT en vez de NOVUCHAT.
+    const r = leerDestinos({
+      CONSUMIDOR_TOKEN_NOVUCHAT: `token-${SECRETO}-1`,
+      CONSUMIDOR_AVISO_URL_NOVUCHT: URL_OK,
+      CONSUMIDOR_AVISO_SECRETO_NOVUCHT: SECRETO,
+    });
+    expect(r).toEqual({
+      ok: false,
+      error: { tipo: 'DESTINO_DE_CONSUMIDOR_DESCONOCIDO', consumidorId: 'novucht' },
+    });
+  });
+
+  it('con el token del mismo consumidor, el destino se acepta', () => {
+    const r = leerDestinos({
+      CONSUMIDOR_TOKEN_NOVUCHAT: `token-${SECRETO}-1`,
+      CONSUMIDOR_AVISO_URL_NOVUCHAT: URL_OK,
+      CONSUMIDOR_AVISO_SECRETO_NOVUCHAT: SECRETO,
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it('sin ningún token en el entorno (el satélite) no hay con qué cruzar y no se exige', () => {
+    const r = leerDestinos({
+      CONSUMIDOR_AVISO_URL_NOVUCHAT: URL_OK,
+      CONSUMIDOR_AVISO_SECRETO_NOVUCHAT: SECRETO,
+    });
+    expect(r.ok).toBe(true);
+  });
+
   it('una URL sin secreto corta el arranque', () => {
     // Mandar avisos sin firmar es peor que no mandarlos: el consumidor no
     // podría distinguirlos de los que le invente cualquiera.

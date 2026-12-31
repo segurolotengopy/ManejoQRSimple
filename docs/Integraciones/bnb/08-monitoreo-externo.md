@@ -39,7 +39,11 @@ la de Cloudflare. Buscar una segunda sonda puntual queda pendiente, sin decidir.
 - Que Firestore esté disponible o que el aviso se guarde.
 - Que la ruta secreta funcione (validarla exigiría usar el secreto fuera de su ámbito).
 
-## Pasos manuales de Andres
+## Puesta en marcha
+
+Los pasos los ejecuta la sesión principal. A Andres se le pide con botón solo lo que exige
+una persona: crear la cuenta con su correo y su contraseña, o pegar un valor que la sesión
+no puede leer.
 
 1. Crear cuenta gratuita en Healthchecks.io con aviso por correo, y dos chequeos:
    `cloudflare` (periodo 5 min, margen 15 min) y `github` (periodo 8 h, margen 4 h).

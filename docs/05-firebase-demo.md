@@ -125,6 +125,7 @@ tiene `prevent_self_review`). Sin el botón de esa ejecución no se aprueba.
 Proyecto `manejoqrsimple`, base y función en `us-east1`. El dueño copia la URL
 completa desde la consola de Secret Manager (`BNB_AVISO_URL_BANCO`) para
 mandarla al banco: es `https://bnbaviso-<número>.us-east1.run.app/<clave>/ReceiveNotification`.
+Es un paso de persona (la URL lleva la clave) y se le pide con botón.
 
 Como la ruta lleva la clave, **antes de publicar** se excluyen del sink
 `_Default` los registros de pedidos del servicio `bnbaviso`
@@ -171,4 +172,4 @@ tiempo de Firestore; comprobar `can_admins_bypass` del entorno `bnb-aviso`.
 **Volver atrás:** quitar a `allUsers` el rol `roles/run.invoker` del servicio
 corta el acceso al instante; luego se deshabilitan el proveedor de identidad y
 las cuentas de servicio. Borrar la función o los secretos lo hace el dueño desde
-la consola (las sesiones no pueden).
+la consola (las sesiones no pueden): es un paso de persona y se le pide con botón.

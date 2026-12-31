@@ -172,4 +172,4 @@ tiempo de Firestore; comprobar `can_admins_bypass` del entorno `bnb-aviso`.
 **Volver atrás:** quitar a `allUsers` el rol `roles/run.invoker` del servicio
 corta el acceso al instante; luego se deshabilitan el proveedor de identidad y
 las cuentas de servicio. Borrar la función o los secretos lo hace el dueño desde
-la consola (las sesiones no pueden).
+la consola (las sesiones no pueden): es un paso de persona y se le pide con botón.

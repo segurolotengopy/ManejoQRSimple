@@ -37,6 +37,12 @@ P1–P9 ok; hallazgos en `02-hallazgos-produccion.md`.
 
 ## 2. Antes de empezar (dueño)
 
+**Quién hace cada cosa.** Los comandos de esta guía los ejecuta la sesión principal de
+Claude, no Andres, y cada corrida contra el banco real pide su botón. A Andres se le pide
+con botón (`AskUserQuestion`), de a una cosa, solo lo que exige una persona: las gestiones
+con el banco, escribir las credenciales en su editor y pagar desde su teléfono. Donde esta
+guía dice «dueño» o da una orden sobre un comando, lo hace la sesión.
+
 1. **Credenciales de producción completas.** Hacen falta cuatro datos, y el documento que
    mandó el banco trae tres (usuario, llave AES y URL): **falta la contraseña del usuario
    API**. Ningún documento del banco explica cómo se obtiene. Hay que pedírsela al oficial

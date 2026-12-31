@@ -125,6 +125,7 @@ tiene `prevent_self_review`). Sin el botón de esa ejecución no se aprueba.
 Proyecto `manejoqrsimple`, base y función en `us-east1`. El dueño copia la URL
 completa desde la consola de Secret Manager (`BNB_AVISO_URL_BANCO`) para
 mandarla al banco: es `https://bnbaviso-<número>.us-east1.run.app/<clave>/ReceiveNotification`.
+Es un paso de persona (la URL lleva la clave) y se le pide con botón.
 
 Como la ruta lleva la clave, **antes de publicar** se excluyen del sink
 `_Default` los registros de pedidos del servicio `bnbaviso`

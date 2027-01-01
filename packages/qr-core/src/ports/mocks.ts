@@ -230,7 +230,10 @@ export class CobroRepositoryEnMemoria implements CobroRepository {
     const pendientes = [...this.cobros.values()].filter(
       (c) =>
         c.cuentaCobro === cuentaCobro &&
-        (c.estado === 'QR_ACTIVO' || c.estado === 'ENVIADO' || c.estado === 'COMPROBANTE_RECIBIDO'),
+        (c.estado === 'QR_ACTIVO' ||
+          c.estado === 'ENVIADO' ||
+          c.estado === 'COMPROBANTE_RECIBIDO' ||
+          c.estado === 'PAGO_DETECTADO'),
     );
     return Promise.resolve(exito(pendientes));
   }

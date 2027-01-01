@@ -46,8 +46,16 @@ export const COLECCION_COBROS = 'cobros';
 export const SUBCOLECCION_QRS = 'qrs';
 export const SUBCOLECCION_EVIDENCIA = 'evidencia';
 
-/** Estados en los que el watcher todavía tiene que mirar el cobro. */
-export const ESTADOS_PENDIENTES = ['QR_ACTIVO', 'ENVIADO', 'COMPROBANTE_RECIBIDO'] as const;
+/**
+ * Estados en los que el watcher todavía tiene que mirar el cobro.
+ * `PAGO_DETECTADO` entra porque un corte antes de conciliar lo dejaría ahí.
+ */
+export const ESTADOS_PENDIENTES = [
+  'QR_ACTIVO',
+  'ENVIADO',
+  'COMPROBANTE_RECIBIDO',
+  'PAGO_DETECTADO',
+] as const;
 
 /** Código gRPC de Firestore para "el documento ya existe". */
 const YA_EXISTE = 6;

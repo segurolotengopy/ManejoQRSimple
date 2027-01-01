@@ -115,14 +115,16 @@ export function accionesPosibles(estado: EstadoCobro): readonly string[] {
       return ['verificar', 'comprobante', 'anular'];
     case 'COMPROBANTE_RECIBIDO':
       return ['verificar', 'anular'];
+    case 'PAGO_DETECTADO':
+      // Se cortó antes de conciliar: el satélite lo retoma y acá se puede forzar.
+      return ['verificar'];
     case 'VENCIDO':
       return ['renovar', 'anular'];
     case 'BORRADOR':
       return ['anular'];
     default:
-      // CONFIRMADO, RECHAZADO y ANULADO son terminales; PAGO_DETECTADO lo
-      // resuelve el satélite, y EN_REVISION se decide en la pestaña Revisión,
-      // que exige un pago del banco para aceptar.
+      // CONFIRMADO, RECHAZADO y ANULADO son terminales; EN_REVISION se decide
+      // en la pestaña Revisión, que exige un pago del banco para aceptar.
       return [];
   }
 }

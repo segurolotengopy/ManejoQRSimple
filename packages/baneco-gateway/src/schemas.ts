@@ -49,7 +49,7 @@ export const respuestaAnularQr = z.object(respuestaBase);
  */
 const importe = z.union([z.number(), z.string()]).refine(
   (v) => /^\d+(\.\d{1,2})?$/.test(typeof v === 'number' ? String(v) : v.trim()),
-  { message: 'importe con más de dos decimales, coma o formato inesperado' },
+  { error: 'importe con más de dos decimales, coma o formato inesperado' },
 );
 
 /**

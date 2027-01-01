@@ -55,7 +55,7 @@ const abonoDoc = z.object({
   referenciaProveedor: z.string().min(1),
   montoCentavos: z.number().int().nonnegative(),
   ocurridoEn: z.custom<Timestamp>((v) => v instanceof Timestamp, {
-    message: 'se esperaba un Timestamp',
+    error: 'se esperaba un Timestamp',
   }),
   /**
    * Se valida y **se ignora**: el origen de una detección lo pone este

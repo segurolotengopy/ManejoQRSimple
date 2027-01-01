@@ -251,9 +251,10 @@ export function pagoDeCobro(registros: readonly RegistroEvidencia[]): PagoDeCobr
   // El riel y el instante del abono vienen del registro que lo reportó
   // (`PAGO_DETECTADO`, `ABONO_TARDIO`, `DETECCION_EN_REVISION`), no de la
   // confirmación: la confirmación es nuestra, la detección es del riel.
-  const deteccion = registros.find(
-    (r) => r.datos['idDeduplicacion'] === idDeduplicacion && typeof r.datos['origenDeteccion'] === 'string',
-  );
+  // El último que lo reportó: si se volvió a registrar, ese es el que concilió.
+  const deteccion = [...registros]
+    .reverse()
+    .find((r) => r.datos['idDeduplicacion'] === idDeduplicacion && typeof r.datos['origenDeteccion'] === 'string');
   const origenDeteccion = deteccion?.datos['origenDeteccion'];
   const ocurridoEn = deteccion?.datos['ocurridoEn'];
   const monto = deteccion?.datos['montoCentavos'] ?? confirmacion.datos['montoCentavos'];

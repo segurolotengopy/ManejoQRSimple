@@ -101,9 +101,10 @@ export interface CobroRepository {
    * Crea el cobro **solo si no existe**. Falla con `CONFLICTO` si ya existe,
    * sin tocar lo guardado.
    *
-   * Es distinto de `guardar(cobro, 'BORRADOR')`, y la diferencia importa: ahí
-   * un cobro inexistente cuenta como `BORRADOR`, así que dos pedidos
-   * simultáneos con el mismo id **ganan los dos**. Acá gana uno solo. Es la
+   * Es distinto de `guardar(cobro, { estado: 'BORRADOR', qrVersion: 0 })`, y
+   * la diferencia importa: ahí un cobro inexistente cumple la condición, así
+   * que dos pedidos simultáneos con el mismo id pueden **ganar los dos** (si
+   * no cambian estado ni versión). Acá gana uno solo. Es la
    * reserva que necesita el contrato de consumidores (docs/10): sin ella, un
    * reintento del consumidor emitiría un segundo QR en el banco y le cobraría
    * dos veces a su cliente (regla #7).
@@ -112,20 +113,30 @@ export interface CobroRepository {
   /**
    * Guarda el cobro.
    *
-   * Con `estadoEsperado`, solo escribe si el cobro guardado sigue en ese
-   * estado —uno que todavía no existe cuenta como `BORRADOR`—; si no, falla
-   * con `CONFLICTO` sin escribir. Es lo que usa toda transición: sin eso, el
-   * dueño anulando un cobro que el satélite acaba de confirmar pisaría el
-   * `CONFIRMADO` con su copia vieja. Sin `estadoEsperado` escribe siempre
-   * (sembrar datos en tests y demos).
+   * Con `esperado`, solo escribe si el cobro guardado sigue en ese **estado y
+   * versión de QR** —uno que todavía no existe cuenta como `BORRADOR` con
+   * versión 0—; si no, falla con `CONFLICTO` sin escribir. Es lo que usa toda
+   * transición: sin eso, el dueño anulando un cobro que el satélite acaba de
+   * confirmar pisaría el `CONFIRMADO` con su copia vieja.
+   *
+   * La versión hace falta porque el estado solo no distingue el caso ABA: se
+   * lee `ENVIADO` v1, otro proceso lo vence y lo renueva (`ENVIADO` v2), y la
+   * copia vieja pisaría el QR vigente con el v1, dejando el v2 pagable sin que
+   * ningún cobro lo mire (reglas #6 y #7).
+   *
+   * Sin `esperado` escribe siempre (sembrar datos en tests y demos).
    */
-  guardar(cobro: Cobro, estadoEsperado?: EstadoCobro): Promise<Resultado<void, ErrorPuerto>>;
+  guardar(
+    cobro: Cobro,
+    esperado?: Pick<Cobro, 'estado' | 'qrVersion'>,
+  ): Promise<Resultado<void, ErrorPuerto>>;
   /**
    * Cobros que el watcher debe seguir mirando: los que esperan un pago
    * (`QR_ACTIVO`, `ENVIADO`, `COMPROBANTE_RECIBIDO`). `QR_ACTIVO` está porque
    * WhatsApp puede entregar el QR aunque reporte una falla, y porque su QR
-   * también hay que anularlo al vencer. Es la pregunta del satélite, no la de
-   * la consola.
+   * también hay que anularlo al vencer. También `PAGO_DETECTADO`: si algo se
+   * cortó antes de conciliar, sin esto se quedaría ahí. Es la pregunta del
+   * satélite, no la de la consola.
    *
    * Solo los de esa cuenta de cobro: el watcher de una cuenta no le pregunta a
    * su banco por QRs de otra.

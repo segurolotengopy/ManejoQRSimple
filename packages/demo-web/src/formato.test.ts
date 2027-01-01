@@ -50,7 +50,7 @@ describe('accionesPosibles()', () => {
 
   it('solo ofrece verificar donde el cobro está esperando un pago', () => {
     const conVerificar = TODOS.filter((e) => accionesPosibles(e).includes('verificar'));
-    expect(conVerificar).toEqual(['ENVIADO', 'COMPROBANTE_RECIBIDO']);
+    expect([...conVerificar].sort()).toEqual(['COMPROBANTE_RECIBIDO', 'ENVIADO', 'PAGO_DETECTADO']);
   });
 
   it('no ofrece nada que confirme un cobro: eso no se decide desde la consola', () => {

@@ -174,12 +174,52 @@ export const CASOS_COBRO_REPOSITORY: ReadonlyArray<CasoDeContrato<CobroRepositor
       exigirExito(await repo.guardar(cobro), 'guardado inicial');
 
       // Alguien leyó el cobro cuando estaba en QR_ACTIVO; hoy está en ENVIADO.
-      const viejo = await repo.guardar({ ...cobro, estado: 'ANULADO' }, 'QR_ACTIVO');
+      const viejo = await repo.guardar(
+        { ...cobro, estado: 'ANULADO' },
+        { estado: 'QR_ACTIVO', qrVersion: cobro.qrVersion },
+      );
       afirmar(!esExito(viejo) && viejo.error.tipo === 'CONFLICTO', 'debe rechazar con CONFLICTO');
       const actual = exigirExito(await repo.obtener(cobro.id), 'releer');
       afirmar(actual?.estado === 'ENVIADO', 'el estado guardado no debe cambiar');
 
-      exigirExito(await repo.guardar({ ...cobro, estado: 'ANULADO' }, 'ENVIADO'), 'con el estado correcto');
+      exigirExito(
+        await repo.guardar({ ...cobro, estado: 'ANULADO' }, { estado: 'ENVIADO', qrVersion: cobro.qrVersion }),
+        'con el estado correcto',
+      );
+    },
+  },
+  {
+    nombre: 'una escritura sobre una versión de QR vieja falla con CONFLICTO aunque el estado coincida',
+    ejecutar: async (repo) => {
+      // Caso ABA: ENVIADO v1 → vencido → renovado → ENVIADO v2. Comparar solo el
+      // estado dejaría que la copia v1 pisara el QR v2 (reglas #6 y #7).
+      const cobro = { ...cobroDeContrato(), id: 'contrato-version-vieja', qrVersion: 2 };
+      exigirExito(await repo.guardar(cobro), 'guardado inicial');
+
+      const viejo = await repo.guardar(
+        { ...cobro, qrVersion: 1, concepto: 'Copia vieja' },
+        { estado: 'ENVIADO', qrVersion: 1 },
+      );
+      afirmar(!esExito(viejo) && viejo.error.tipo === 'CONFLICTO', 'debe rechazar con CONFLICTO');
+      const actual = exigirExito(await repo.obtener(cobro.id), 'releer');
+      afirmar(
+        actual?.qrVersion === 2 && actual.concepto === cobro.concepto,
+        'lo guardado no debe cambiar',
+      );
+
+      exigirExito(
+        await repo.guardar({ ...cobro, estado: 'ANULADO' }, { estado: 'ENVIADO', qrVersion: 2 }),
+        'con la versión correcta',
+      );
+    },
+  },
+  {
+    nombre: 'un cobro inexistente cuenta como BORRADOR con versión 0',
+    ejecutar: async (repo) => {
+      const cobro = { ...cobroDeContrato(), id: 'contrato-inexistente', estado: 'BORRADOR' as const };
+      exigirExito(await repo.guardar(cobro, { estado: 'BORRADOR', qrVersion: 0 }), 'guardar sin existir');
+      const guardado = exigirExito(await repo.obtener(cobro.id), 'releer');
+      afirmar(guardado?.estado === 'BORRADOR', 'tiene que haber quedado guardado');
     },
   },
   {
@@ -293,6 +333,26 @@ export const CASOS_COBRO_REPOSITORY: ReadonlyArray<CasoDeContrato<CobroRepositor
       afirmar(
         deA.length === 1 && deA[0]?.id === 'contrato-pendiente-a',
         'el watcher de una cuenta no puede mirar los QRs de otra',
+      );
+    },
+  },
+  {
+    nombre: 'listarPendientes incluye los que quedaron con el pago detectado sin conciliar',
+    ejecutar: async (repo) => {
+      const base = cobroDeContrato();
+      exigirExito(
+        await repo.guardar({ ...base, id: 'contrato-a-medias', cuentaCobro: 'cuenta-m', estado: 'PAGO_DETECTADO' }),
+        'guardar a medias',
+      );
+      exigirExito(
+        await repo.guardar({ ...base, id: 'contrato-cerrado', cuentaCobro: 'cuenta-m', estado: 'CONFIRMADO' }),
+        'guardar confirmado',
+      );
+
+      const pendientes = exigirExito(await repo.listarPendientes('cuenta-m'), 'listar pendientes');
+      afirmar(
+        pendientes.length === 1 && pendientes[0]?.id === 'contrato-a-medias',
+        'un pago detectado sin conciliar se sigue mirando; un confirmado no',
       );
     },
   },

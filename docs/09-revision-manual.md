@@ -11,8 +11,8 @@ Un cobro llega a `EN_REVISION` cuando el sistema **no puede decidir solo** y no 
 adivinar. Hay dos familias:
 
 - **Hay plata recibida** (el banco reportó un pago) pero no concilia: monto distinto,
-  pago fuera de vigencia, un pago ya usado, o un pago sobre un QR vencido. Del otro lado
-  hay un cliente que pagó y espera.
+  pago fuera de vigencia, un pago conciliado que no quedó confirmado, o un pago sobre un QR
+  vencido. Del otro lado hay un cliente que pagó y espera.
 - **No hay plata** pero hay una señal de pago: el cliente mandó un comprobante y el
   banco nunca registró nada hasta que venció el QR.
 
@@ -81,13 +81,14 @@ El pago llegó después del vencimiento más la tolerancia (10 min).
 - Si la venta o el servicio siguen en pie, aceptá el pago: el cliente pagó.
 - Si ya no (el precio o el cupo vencieron), rechazá y devolvé el dinero.
 
-### Pago ya usado (`DUPLICADO`)
-El banco reporta un pago cuya clave ya se había usado para conciliar este cobro. Con QR de
-un solo uso y la deduplicación por cobro, prácticamente no debería ocurrir.
-- Es una **doble lectura** del mismo pago: **no lo aceptes** — aceptarlo confirmaría con
-  una clave ya usada, no con un pago nuevo. Rechazalo.
-- Mirá el extracto en la app del banco. Si de verdad hay dos créditos, el segundo se
-  devuelve por fuera, y conviene reportarlo: significa que algo del sistema no funcionó.
+### Conciliado sin quedar confirmado (`DUPLICADO`)
+El abono ya figura como conciliado en la evidencia de este cobro, pero el cobro no llegó a
+`CONFIRMADO`: el proceso se cortó entre las dos escrituras, o dos verificaciones coincidieron en
+ese instante. **Puede ser un pago real.**
+- Mirá el extracto en la app del banco.
+- Si está el crédito, **aceptalo**.
+- Si hay dos créditos, aceptá uno y devolvé el otro por fuera.
+- Si no está, rechazá y reportalo: significa que algo del sistema no funcionó.
 
 ### Lo reportó un simulador, no el banco (`RIEL_NO_CORRESPONDE`)
 Un abono simulado (el de `demo:pagar` o cualquier documento en `abonos/*`) apareció sobre un

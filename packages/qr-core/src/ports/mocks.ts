@@ -204,15 +204,18 @@ export class CobroRepositoryEnMemoria implements CobroRepository {
     return Promise.resolve(exito(undefined));
   }
 
-  guardar(cobro: Cobro, estadoEsperado?: EstadoCobro): Ok<void> {
-    if (estadoEsperado !== undefined) {
-      // Un cobro que todavía no existe está, a estos efectos, en BORRADOR.
-      const actual = this.cobros.get(cobro.id)?.estado ?? 'BORRADOR';
-      if (actual !== estadoEsperado) {
+  guardar(cobro: Cobro, esperado?: Pick<Cobro, 'estado' | 'qrVersion'>): Ok<void> {
+    if (esperado !== undefined) {
+      // Un cobro que todavía no existe está, a estos efectos, en BORRADOR v0.
+      const actual = this.cobros.get(cobro.id);
+      if (
+        (actual?.estado ?? 'BORRADOR') !== esperado.estado ||
+        (actual?.qrVersion ?? 0) !== esperado.qrVersion
+      ) {
         return Promise.resolve(
           fallo({
             tipo: 'CONFLICTO',
-            mensaje: `El cobro ${cobro.id} cambió de estado mientras se operaba`,
+            mensaje: `El cobro ${cobro.id} cambió mientras se operaba`,
             reintentable: false,
             codigoProveedor: null,
           }),
@@ -227,7 +230,10 @@ export class CobroRepositoryEnMemoria implements CobroRepository {
     const pendientes = [...this.cobros.values()].filter(
       (c) =>
         c.cuentaCobro === cuentaCobro &&
-        (c.estado === 'QR_ACTIVO' || c.estado === 'ENVIADO' || c.estado === 'COMPROBANTE_RECIBIDO'),
+        (c.estado === 'QR_ACTIVO' ||
+          c.estado === 'ENVIADO' ||
+          c.estado === 'COMPROBANTE_RECIBIDO' ||
+          c.estado === 'PAGO_DETECTADO'),
     );
     return Promise.resolve(exito(pendientes));
   }

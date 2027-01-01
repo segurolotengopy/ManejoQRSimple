@@ -277,6 +277,16 @@ describe('unaPasada()', () => {
     expect('errorFatal' in r).toBe(true);
   });
 
+  it('retoma y confirma un cobro que quedó con el pago detectado sin conciliar', async () => {
+    const { deps, cobros, watcher } = armar();
+    await cobros.guardar(unCobro({ estado: 'PAGO_DETECTADO' }));
+    watcher.cargarAbono('qr-1', abono('qr-1'));
+
+    const resumen = comoResumen(await unaPasada(deps, CUENTA, new Date(T0.getTime() + 1_900_000)));
+
+    expect(resumen.confirmados).toEqual(['cobro-1']);
+  });
+
   it('el mismo abono en dos pasadas no confirma dos veces (regla #7)', async () => {
     const { deps, cobros, watcher, evidencia } = armar();
     await cobros.guardar(unCobro());

@@ -46,8 +46,16 @@ export const COLECCION_COBROS = 'cobros';
 export const SUBCOLECCION_QRS = 'qrs';
 export const SUBCOLECCION_EVIDENCIA = 'evidencia';
 
-/** Estados en los que el watcher todavía tiene que mirar el cobro. */
-export const ESTADOS_PENDIENTES = ['QR_ACTIVO', 'ENVIADO', 'COMPROBANTE_RECIBIDO'] as const;
+/**
+ * Estados en los que el watcher todavía tiene que mirar el cobro.
+ * `PAGO_DETECTADO` entra porque un corte antes de conciliar lo dejaría ahí.
+ */
+export const ESTADOS_PENDIENTES = [
+  'QR_ACTIVO',
+  'ENVIADO',
+  'COMPROBANTE_RECIBIDO',
+  'PAGO_DETECTADO',
+] as const;
 
 /** Código gRPC de Firestore para "el documento ya existe". */
 const YA_EXISTE = 6;
@@ -114,9 +122,9 @@ export class CobroRepositoryFirestore implements CobroRepository {
    * `ALREADY_EXISTS` si el documento está.
    *
    * Es la reserva del contrato de consumidores (docs/10). `guardar(cobro,
-   * 'BORRADOR')` no sirve para eso: ahí un cobro inexistente cuenta como
-   * `BORRADOR`, así que dos pedidos simultáneos con el mismo id ganan los dos.
-   * Acá gana uno, y lo decide la base.
+   * { estado: 'BORRADOR', qrVersion: 0 })` no sirve para eso: ahí un cobro
+   * inexistente cumple la condición, así que dos pedidos simultáneos con el
+   * mismo id pueden ganar los dos. Acá gana uno, y lo decide la base.
    */
   async crear(cobro: Cobro): Promise<Resultado<void, ErrorPuerto>> {
     try {
@@ -140,7 +148,8 @@ export class CobroRepositoryFirestore implements CobroRepository {
   /**
    * Guarda el estado del cobro y, si tiene QR vigente, lo agrega al historial.
    *
-   * Con `estadoEsperado`, las **dos** escrituras van en la misma transacción.
+   * Con `esperado` (estado y versión de QR: el estado solo no distingue el
+   * caso ABA, ver el puerto), las **dos** escrituras van en la misma transacción.
    * No es prolijidad: escribir el historial después del commit deja un camino
    * por el que el estado ya está guardado y `guardar()` devuelve error igual,
    * y quien llama —`emitirQr`— concluye que el QR quedó huérfano y lo anula en
@@ -151,26 +160,30 @@ export class CobroRepositoryFirestore implements CobroRepository {
    * y una versión que ya estaba no se pisa, porque volver a guardar el mismo
    * cobro es normal (pasa en cada transición).
    */
-  async guardar(cobro: Cobro, estadoEsperado?: EstadoCobro): Promise<Resultado<void, ErrorPuerto>> {
+  async guardar(
+    cobro: Cobro,
+    esperado?: Pick<Cobro, 'estado' | 'qrVersion'>,
+  ): Promise<Resultado<void, ErrorPuerto>> {
     try {
       const ref = this.cobros.doc(cobro.id);
-      if (estadoEsperado === undefined) {
+      if (esperado === undefined) {
         await ref.set(cobroADocumento(cobro));
         await this.agregarAlHistorial(ref, cobro);
         return exito(undefined);
       }
 
       const qrRef = this.refDelHistorial(ref, cobro);
-      // Leer y escribir en una transacción: si otro proceso cambió el estado
+      // Leer y escribir en una transacción: si otro proceso cambió el cobro
       // en el medio, Firestore reintenta la función y la condición lo ve.
       const escrito = await this.db.runTransaction(async (tx) => {
         const actual = await tx.get(ref);
         // Todas las lecturas antes de cualquier escritura, como exige Firestore.
         const historial = qrRef === null ? null : await tx.get(qrRef);
-        const datos = actual.data() as { estado?: unknown } | undefined;
-        // Un cobro que todavía no existe está, a estos efectos, en BORRADOR.
+        const datos = actual.data() as { estado?: unknown; qrVersion?: unknown } | undefined;
+        // Un cobro que todavía no existe está, a estos efectos, en BORRADOR v0.
         const estadoActual = actual.exists ? datos?.estado : 'BORRADOR';
-        if (estadoActual !== estadoEsperado) {
+        const versionActual = actual.exists ? datos?.qrVersion : 0;
+        if (estadoActual !== esperado.estado || versionActual !== esperado.qrVersion) {
           return false;
         }
         tx.set(ref, cobroADocumento(cobro));
@@ -182,7 +195,7 @@ export class CobroRepositoryFirestore implements CobroRepository {
       if (!escrito) {
         return fallo({
           tipo: 'CONFLICTO',
-          mensaje: `El cobro ${cobro.id} cambió de estado mientras se operaba`,
+          mensaje: `El cobro ${cobro.id} cambió mientras se operaba`,
           reintentable: false,
           codigoProveedor: null,
         });

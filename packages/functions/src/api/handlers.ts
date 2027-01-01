@@ -187,13 +187,16 @@ function aVistaEvidencia(registro: RegistroEvidencia): Record<string, unknown> {
 export function comoHttp(err: ErrorCasoUso): Respuesta {
   switch (err.tipo) {
     case 'TRANSICION':
+      // El mensaje llega también al consumidor: no nombra rieles ni proveedores.
       return error(
         409,
         `TRANSICION_${err.error.tipo}`,
-        'El cobro no está en un estado que admita esta operación.',
+        err.error.tipo === 'ANULACION_DE_OTRO_RIEL'
+          ? 'El QR de este cobro lo emitió otro proveedor, distinto del que está activo: no se puede anular desde acá. El cobro no cambió.'
+          : 'El cobro no está en un estado que admita esta operación.',
       );
     case 'SIN_QR_VIGENTE':
-      return error(409, 'SIN_QR_VIGENTE', 'El cobro todavía no tiene un QR emitido.');
+      return error(409, 'SIN_QR_VIGENTE', 'El cobro no tiene un QR vigente.');
     case 'ABONO_DETECTADO':
       return error(
         409,
@@ -662,7 +665,8 @@ const SONDEABLES = new Set(['CONFIRMADO', 'ANULADO', 'VENCIDO', 'RECHAZADO']);
  * tocar el cobro**, para ver qué responde (pruebas 6 y 7: anular un QR ya pagado
  * y anular dos veces). Es un sondeo, como los de B0: no aplica ninguna
  * transición. Solo en la prueba, y solo sobre cobros cuyo QR ya no se espera
- * que nadie pague.
+ * que nadie pague. Si el proveedor activo es de otro riel que el QR, no se lo
+ * llama (`ANULACION_DE_OTRO_RIEL`): su respuesta no diría nada sobre ese QR.
  */
 export async function sondearAnulacion(ctx: ContextoApi, id: string): Promise<Respuesta> {
   const cobro = await cobroDePrueba(ctx, id);
@@ -673,6 +677,17 @@ export async function sondearAnulacion(ctx: ContextoApi, id: string): Promise<Re
       'NO_SONDEABLE',
       'Solo se sondea la anulación de un QR pagado, anulado o vencido: sobre uno vivo dejaría al cliente sin poder pagar.',
     );
+  }
+
+  if (ctx.deps.qr.origen !== cobro.qrVigente.origen) {
+    return comoHttp({
+      tipo: 'TRANSICION',
+      error: {
+        tipo: 'ANULACION_DE_OTRO_RIEL',
+        origenQr: cobro.qrVigente.origen,
+        origenAnulacion: ctx.deps.qr.origen,
+      },
+    });
   }
 
   const r = await ctx.deps.qr.anular(cobro.qrVigente.referenciaProveedor);

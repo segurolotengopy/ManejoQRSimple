@@ -195,6 +195,11 @@ const deTransicion = (error: ErrorTransicion): ErrorCasoUso => ({ tipo: 'TRANSIC
 const ESPERANDO_PAGO = ['QR_ACTIVO', 'ENVIADO', 'COMPROBANTE_RECIBIDO'] as const;
 const esperaPago = (cobro: Cobro): boolean =>
   (ESPERANDO_PAGO as readonly string[]).includes(cobro.estado);
+/**
+ * El pago quedó detectado y sin conciliar: algo se cortó entre las dos
+ * escrituras. Hay que retomarlo; si no, el cobro se queda ahí para siempre.
+ */
+const quedoSinConciliar = (cobro: Cobro): boolean => cobro.estado === 'PAGO_DETECTADO';
 
 /**
  * Aplica una transición y la persiste.
@@ -246,7 +251,7 @@ export async function aplicar(
     return fallo(dePuerto(guardadaEvidencia.error));
   }
 
-  const guardadoCobro = await deps.cobros.guardar(transicion.valor.cobro, cobro.estado);
+  const guardadoCobro = await deps.cobros.guardar(transicion.valor.cobro, cobro);
   if (!esExito(guardadoCobro)) {
     return fallo(dePuerto(guardadoCobro.error));
   }
@@ -350,6 +355,17 @@ export async function enviarQr(
     // llamar a la mensajería: pedirle que mande un QR sin destinatario sería
     // pedirle que lo invente.
     return fallo({ tipo: 'SIN_CANAL_DE_ENVIO', cobroId: cobro.id });
+  }
+  // El mensaje no se puede recoger: todo lo que impediría la transición se
+  // pregunta antes de mandarlo. Un cobro anulado o vencido conserva su QR.
+  const inadmisible = verificarAdmision(cobro, 'QR_ENVIADO');
+  if (inadmisible !== null) {
+    return fallo(deTransicion(inadmisible));
+  }
+  // Nunca se envía un QR vencido (regla #6), aunque el satélite todavía no
+  // haya pasado el cobro a VENCIDO.
+  if (qrEstaVencido(cobro, ahora)) {
+    return fallo({ tipo: 'SIN_QR_VIGENTE', cobroId: cobro.id });
   }
 
   const enviado = await deps.mensajeria.enviarQr(cobro, qr);
@@ -468,13 +484,17 @@ export type ResultadoVerificacion =
  * `conciliar()`. No existe una variante que confirme por un comprobante, por un
  * webhook ni por un parámetro: no hay forma de escribirla sin una
  * `ConciliacionAprobada`, y esa solo la fabrica la conciliación.
+ *
+ * Un cobro que quedó en `PAGO_DETECTADO` se retoma acá: se le pregunta de
+ * nuevo al banco y, si sigue reportando el abono, se concilia. Lo que se
+ * concilia es siempre lo que el banco responde ahora, nunca la evidencia.
  */
 export async function verificarPago(
   deps: DepsVerificacion,
   cobroInicial: Cobro,
   ahora: Date,
 ): Promise<Resultado<ResultadoVerificacion, ErrorCasoUso>> {
-  if (!esperaPago(cobroInicial)) {
+  if (!esperaPago(cobroInicial) && !quedoSinConciliar(cobroInicial)) {
     return exito({ tipo: 'NO_CORRESPONDE', cobro: cobroInicial });
   }
 
@@ -492,16 +512,33 @@ export async function verificarPago(
   }
   const deteccion = consulta.valor;
 
-  const detectado = await aplicar(
-    deps,
-    cobroInicial,
-    { tipo: 'PAGO_DETECTADO', deteccion, origen: deteccion.origen },
-    ahora,
-  );
-  if (!esExito(detectado)) {
-    return detectado;
+  let registrar = true;
+  if (quedoSinConciliar(cobroInicial)) {
+    // Retomado: se registra de nuevo solo si el banco responde otra cosa.
+    const registros = await deps.evidencia.listarDeCobro(cobroInicial.id);
+    if (!esExito(registros)) {
+      return fallo(dePuerto(registros.error));
+    }
+    const ultima = [...registros.valor].reverse().find((r) => r.evento === 'PAGO_DETECTADO');
+    registrar =
+      ultima?.datos['idDeduplicacion'] !== deteccion.idDeduplicacion ||
+      ultima.datos['montoCentavos'] !== deteccion.montoCentavos ||
+      ultima.datos['ocurridoEn'] !== deteccion.ocurridoEn.toISOString();
   }
-  const cobro = detectado.valor.cobro;
+
+  let cobro = cobroInicial;
+  if (registrar) {
+    const detectado = await aplicar(
+      deps,
+      cobroInicial,
+      { tipo: 'PAGO_DETECTADO', deteccion, origen: deteccion.origen },
+      ahora,
+    );
+    if (!esExito(detectado)) {
+      return detectado;
+    }
+    cobro = detectado.valor.cobro;
+  }
 
   const previas = await deps.cobros.deteccionesAplicadas(cobro.id);
   if (!esExito(previas)) {
@@ -571,18 +608,21 @@ export type ResultadoVigilancia =
  *    Si pagó, concilia como cualquier pago.
  * 4. Recién entonces el cobro vence (o pasa a revisión, si el cliente había
  *    mandado comprobante).
+ *
+ * Un cobro en `PAGO_DETECTADO` solo pasa por el paso 1: ya hubo un pago, así
+ * que ni se anula su QR ni vence.
  */
 export async function vigilar(
   deps: DepsVigilancia,
   cobro: Cobro,
   ahora: Date,
 ): Promise<Resultado<ResultadoVigilancia, ErrorCasoUso>> {
-  if (!esperaPago(cobro)) {
+  if (!esperaPago(cobro) && !quedoSinConciliar(cobro)) {
     return exito({ tipo: 'NO_CORRESPONDE', cobro });
   }
 
   const antes = await verificarPago(deps, cobro, ahora);
-  if (!esExito(antes) || antes.valor.tipo !== 'SIN_ABONO') {
+  if (!esExito(antes) || antes.valor.tipo !== 'SIN_ABONO' || quedoSinConciliar(cobro)) {
     return antes;
   }
 

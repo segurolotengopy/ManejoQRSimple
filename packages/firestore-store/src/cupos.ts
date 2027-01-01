@@ -22,9 +22,18 @@
  * pisan, se reintentan, vencen el límite y dan 503 gastando lugares sin emitir
  * nada. Por eso las llamadas a `consumir` de una misma clave se ejecutan de a
  * una en este proceso, en orden de llegada, y solo entonces se abre la
- * transacción. El límite de `limiteMs` cuenta desde que la llamada empieza a
- * ejecutarse, no desde que espera su turno. Entre procesos distintos la
- * transacción sigue siendo la que garantiza el tope.
+ * transacción. Entre procesos distintos la transacción sigue siendo la que
+ * garantiza el tope.
+ *
+ * **La espera tiene límite.** Una llamada que al salir de la cola lleva más de
+ * `limiteMs` esperando termina en `INDISPONIBLE` sin abrir transacción; la que
+ * llega a ejecutarse tiene su propio límite de `limiteMs`. El peor caso es así
+ * de ≈ 2 × `limiteMs`, sin importar cuántas haya delante. No hay tope por
+ * cantidad: rechazaría ráfagas legítimas.
+ *
+ * Una transacción vencida no se puede cancelar, pero deja de leer y de escribir,
+ * también en sus reintentos. Residuo: un commit ya enviado puede completarse;
+ * gasta un lugar sin emitir nada, nunca regala cupo.
  */
 
 import {
@@ -51,6 +60,16 @@ const CODIGOS_REINTENTABLES: ReadonlySet<number> = new Set([4, 8, 10, 14]);
 
 const cupoDoc = z.object({ marcas: z.array(z.number().int().nonnegative()) });
 
+/** El fallo de un pedido que no se atendió dentro del límite, en cola o en la transacción. */
+function sinRespuestaATiempo(): Resultado<boolean, ErrorPuerto> {
+  return fallo({
+    tipo: 'INDISPONIBLE',
+    mensaje: 'El contador de cupos no respondió a tiempo',
+    reintentable: true,
+    codigoProveedor: null,
+  });
+}
+
 export class CupoFirestore implements CupoStore {
   constructor(
     private readonly db: Firestore,
@@ -72,10 +91,16 @@ export class CupoFirestore implements CupoStore {
     maximo: number,
   ): Promise<Resultado<boolean, ErrorPuerto>> {
     const anterior = this.colas.get(clave) ?? Promise.resolve();
+    // Reloj del proceso para medir la espera; `ahora` es la hora del negocio.
+    const llegada = Date.now();
     // Nunca rechaza: cualquier excepción inesperada es un fallo cerrado, y un
     // fallo de esta llamada no rompe la cola de las siguientes.
     const mia = anterior
-      .then(() => this.ejecutar(clave, ahora, ventanaMs, maximo))
+      .then(() =>
+        Date.now() - llegada > this.limiteMs
+          ? sinRespuestaATiempo()
+          : this.ejecutar(clave, ahora, ventanaMs, maximo),
+      )
       .catch((causa: unknown): Resultado<boolean, ErrorPuerto> => fallo(errorDeFirestore(causa)));
     const eslabon = mia.then(() => undefined);
     this.colas.set(clave, eslabon);
@@ -95,22 +120,23 @@ export class CupoFirestore implements CupoStore {
   ): Promise<Resultado<boolean, ErrorPuerto>> {
     const ref = this.db.collection(COLECCION_CUPOS).doc(clave);
     let temporizador: ReturnType<typeof setTimeout> | undefined;
+    // El SDK no cancela una transacción: la vencida deja de leer y de escribir.
+    let vencida = false;
+    // Función y no la variable: TypeScript daría la segunda lectura por `false` tras la primera.
+    const yaVencio = (): boolean => vencida;
     const sinRespuesta = new Promise<Resultado<boolean, ErrorPuerto>>((resolver) => {
       temporizador = setTimeout(() => {
-        resolver(
-          fallo({
-            tipo: 'INDISPONIBLE',
-            mensaje: 'El contador de cupos no respondió a tiempo',
-            reintentable: true,
-            codigoProveedor: null,
-          }),
-        );
+        vencida = true;
+        resolver(sinRespuestaATiempo());
       }, this.limiteMs);
     });
 
     const transaccion = this.db
       .runTransaction(
         async (tx): Promise<Resultado<boolean, ErrorPuerto>> => {
+          if (yaVencio()) {
+            return sinRespuestaATiempo();
+          }
           const snap = await tx.get(ref);
           let marcas: readonly number[] = [];
           if (snap.exists) {
@@ -127,6 +153,10 @@ export class CupoFirestore implements CupoStore {
             marcas = valido.data.marcas;
           }
           const decision = aplicarCupo(marcas, ahora.getTime(), ventanaMs, maximo);
+          // El límite pudo vencer mientras se leía.
+          if (yaVencio()) {
+            return sinRespuestaATiempo();
+          }
           if (decision.dentro) {
             tx.set(ref, { marcas: [...decision.marcas] });
           }

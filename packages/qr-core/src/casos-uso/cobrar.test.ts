@@ -835,6 +835,62 @@ describe('cobros sin teléfono (los del contrato de consumidores, docs/10)', () 
   });
 });
 
+describe('enviarQr comprueba antes de llamar a la mensajería (regla #6)', () => {
+  async function conQrEmitido() {
+    const contexto = armar();
+    const emitido = await emitirQr(contexto.deps, unCobro({ montoCentavos: bs(MONTO) }), VENCE, T0);
+    if (!esExito(emitido)) throw new Error('emitir debería funcionar');
+    return { ...contexto, cobro: emitido.valor };
+  }
+
+  it('un cobro ANULADO que conserva su QR no se envía', async () => {
+    const { deps, cobro, cobros, mensajeria } = await conQrEmitido();
+    const anulado = await anular(deps, cobro, 'el cliente desistió', enMinutos(10));
+    if (!esExito(anulado)) throw new Error('anular debería funcionar');
+    expect(anulado.valor.qrVigente).not.toBeNull();
+
+    const r = await enviarQr(deps, anulado.valor, enMinutos(11));
+
+    expect(!esExito(r) && r.error).toMatchObject({
+      tipo: 'TRANSICION',
+      error: { tipo: 'COBRO_TERMINAL', estado: 'ANULADO' },
+    });
+    expect(mensajeria.enviados).toHaveLength(0);
+    const guardado = await cobros.obtener(cobro.id);
+    expect(esExito(guardado) && guardado.valor).toEqual(anulado.valor);
+  });
+
+  it('un cobro VENCIDO que conserva su QR no se envía', async () => {
+    const { deps, cobro, cobros, mensajeria } = await conQrEmitido();
+    const vencido = await vigilar(deps, cobro, TRAS_VENCER);
+    if (!esExito(vencido) || vencido.valor.tipo !== 'VENCIDO') throw new Error('debería vencer');
+    expect(vencido.valor.cobro.qrVigente).not.toBeNull();
+
+    const r = await enviarQr(deps, vencido.valor.cobro, TRAS_VENCER);
+
+    expect(!esExito(r) && r.error).toMatchObject({
+      tipo: 'TRANSICION',
+      error: { tipo: 'TRANSICION_NO_PERMITIDA', desde: 'VENCIDO' },
+    });
+    expect(mensajeria.enviados).toHaveLength(0);
+    const guardado = await cobros.obtener(cobro.id);
+    expect(esExito(guardado) && guardado.valor).toEqual(vencido.valor.cobro);
+  });
+
+  it('QR_ACTIVO con el vencimiento cumplido, antes de que pase el satélite, no se envía', async () => {
+    const { deps, cobro, cobros, mensajeria } = await conQrEmitido();
+    expect(cobro.estado).toBe('QR_ACTIVO');
+
+    // En el instante exacto del vencimiento ya está vencido.
+    const r = await enviarQr(deps, cobro, VENCE);
+
+    expect(!esExito(r) && r.error).toEqual({ tipo: 'SIN_QR_VIGENTE', cobroId: cobro.id });
+    expect(mensajeria.enviados).toHaveLength(0);
+    const guardado = await cobros.obtener(cobro.id);
+    expect(esExito(guardado) && guardado.valor).toEqual(cobro);
+  });
+});
+
 describe('la anulación compensatoria de emitirQr', () => {
   it('no anula el QR si el cobro sí lo adoptó', async () => {
     // Hay caminos en los que el guardado falla con el estado ya escrito (el
@@ -847,8 +903,8 @@ describe('la anulación compensatoria de emitirQr', () => {
 
     // Guarda de verdad, pero informa un fallo: el caso que importa.
     const cobrosMentirosos: typeof cobros = Object.create(cobros) as typeof cobros;
-    cobrosMentirosos.guardar = async (c, estadoEsperado) => {
-      await cobros.guardar(c, estadoEsperado);
+    cobrosMentirosos.guardar = async (c, esperado) => {
+      await cobros.guardar(c, esperado);
       return {
         ok: false,
         error: {
@@ -893,6 +949,37 @@ describe('la anulación compensatoria de emitirQr', () => {
 
     expect(esExito(r)).toBe(false);
     expect(!esExito(r) && r.error.tipo).toBe('QR_SUELTO_EN_EL_PROVEEDOR');
+  });
+});
+
+describe('una copia vieja no pisa un QR renovado (ABA, reglas #6 y #7)', () => {
+  it('tras vencer y renovar, operar con la copia v1 da CONFLICTO y sigue el QR v2', async () => {
+    const { deps, cobros } = armar();
+    // Este proceso lee ENVIADO v1 y se queda con la copia.
+    const copiaVieja = await hastaEnviado(deps);
+
+    // Otro lo vence y lo renueva: el estado vuelve a ser ENVIADO, pero con el QR v2.
+    const vencido = await vigilar(deps, copiaVieja, TRAS_VENCER);
+    if (!esExito(vencido) || vencido.valor.tipo !== 'VENCIDO') throw new Error('debería vencer');
+    const renovado = await renovarYReenviar(
+      deps,
+      vencido.valor.cobro,
+      enMinutos(72 * 60 + 60, TRAS_VENCER),
+      TRAS_VENCER,
+    );
+    if (!esExito(renovado)) throw new Error('renovar debería funcionar');
+    expect(renovado.valor.estado).toBe(copiaVieja.estado);
+    expect(renovado.valor.qrVersion).toBe(2);
+
+    const r = await registrarComprobante(deps, copiaVieja, 'wa-msg-tardio', enMinutos(1, TRAS_VENCER));
+
+    expect(!esExito(r) && r.error).toMatchObject({ tipo: 'PUERTO', error: { tipo: 'CONFLICTO' } });
+    const guardado = await cobros.obtener(copiaVieja.id);
+    expect(esExito(guardado) && guardado.valor).toEqual(renovado.valor);
+    expect(renovado.valor.qrVigente?.qrVersion).toBe(2);
+    expect(renovado.valor.qrVigente?.referenciaProveedor).not.toBe(
+      copiaVieja.qrVigente?.referenciaProveedor,
+    );
   });
 });
 

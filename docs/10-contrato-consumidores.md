@@ -176,6 +176,7 @@ nueva.
 | `409 IMPORTE_DISTINTO_CON_MISMA_REFERENCIA` | Misma referencia, otro importe. |
 | `429 CUPO_POR_HORA_AGOTADO` | Este consumidor pidió demasiados QRs en la última hora. |
 | `502 PROVEEDOR_RECHAZO` | El banco rechazó la emisión. |
+| `502 PROVEEDOR_RECHAZO` · `503 SERVICIO_NO_DISPONIBLE` en un alta repetida | El cobro ya está `CONFIRMADO` y no se pudo leer su pago (ver §4.2). |
 | `502 QR_SUELTO_EN_EL_PROVEEDOR` | No se pudo registrar el QR **y** el banco tampoco lo anuló. No hay cobro, pero puede haber un QR cobrable: avisá y no reintentes con la misma referencia hasta que se revise. |
 | `503 SERVICIO_NO_DISPONIBLE` | Un servicio externo no respondió (el banco o el contador del cupo). Reintentable, y el reintento es seguro; si el contador falló, no se emitió nada. |
 
@@ -209,7 +210,12 @@ es tuya y no tenés que guardar nuestro id si no querés.
 }
 ```
 
-- `pago` es `null` mientras el cobro no esté `CONFIRMADO`.
+- `pago` es `null` mientras el cobro no esté `CONFIRMADO`. Si está `CONFIRMADO` y
+  la lectura de su pago falla, la consulta responde `503` (reintentable) o `502` en
+  vez de `200` sin él.
+- Ante un `502` en un alta repetida o al consultar por tu referencia, **no emitas el
+  mismo cobro con otra referencia** hasta conocer su estado: puede estar ya pagado.
+  Un `502` no es un `404` y no permite concluir que el cobro no existe.
 - `ocurridoEn` es cuándo lo dice el banco; `confirmadoEn`, cuándo lo dio por
   bueno este sistema. En la prueba en producción la diferencia fue de segundos.
 - `riel`: `api-baneco` o `api-bnb` (la consulta autenticada a la API de ese banco),
@@ -282,6 +288,10 @@ Respuesta:
 más: acortá el rango o subí el límite, no supongas que los viste todos.
 
 Rango máximo: 92 días (`400 RANGO_DEMASIADO_LARGO`).
+
+Si no se puede leer el pago de un solo cobro `CONFIRMADO` del rango, falla el
+listado entero (`503` o `502`): una conciliación incompleta con `200` sería peor.
+Con un `502`, acortá el rango o consultá por id.
 
 ### 4.5 La imagen del QR — `GET /api/v1/cobros/:id/qr`
 
@@ -488,8 +498,8 @@ en su consola, y contarlo acá ataría el contrato al proveedor de hoy.
 | 405 | El método no aplica a esa ruta. |
 | 409 | El pedido está bien, pero el estado del cobro no lo admite. |
 | 429 | Se agotó el cupo de QRs por hora de este consumidor. |
-| 502 | El banco rechazó la operación. |
-| 503 | Un servicio externo no respondió (el banco o el contador del cupo). **Reintentable** — y el reintento es seguro, porque crear es idempotente. Cada reintento gasta cupo. |
+| 502 | El banco rechazó la operación, o la base de datos falló de una forma que no se arregla reintentando. |
+| 503 | Un servicio externo no respondió (el banco, el contador del cupo o la base de datos). **Reintentable** — y el reintento es seguro, porque crear es idempotente. Cada reintento de `crearCobro` gasta cupo. |
 
 ## 8. Lo que este contrato no tiene (todavía)
 

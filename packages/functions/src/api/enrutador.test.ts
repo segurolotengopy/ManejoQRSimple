@@ -386,6 +386,72 @@ describe('ciclo de vida por la API', () => {
   });
 });
 
+describe('anular con un proveedor de otro riel que el del QR', () => {
+  const MENSAJE_OTRO_RIEL =
+    'El QR de este cobro lo emitió otro proveedor, distinto del que está activo: no se puede anular desde acá. El cobro no cambió.';
+
+  /** El mismo contexto, con el proveedor activo cambiado a uno de otro riel. */
+  function conOtroRiel(ctx: ContextoApi) {
+    const qr = new QrProviderEnMemoria(() => AHORA, 'api-bnb');
+    const anular = vi.spyOn(qr, 'anular');
+    return { ctx: { ...ctx, deps: { ...ctx.deps, qr } }, anular };
+  }
+
+  const errorDe = (r: { cuerpo: unknown }) =>
+    (r.cuerpo as { error: { codigo: string; mensaje: string } }).error;
+
+  it('anular responde 409 y el cobro no cambia', async () => {
+    const { ctx } = armar();
+    const { id } = await crear(ctx);
+    const antes = await ctx.deps.cobros.obtener(id);
+    const otro = conOtroRiel(ctx);
+
+    const r = await enrutar(
+      otro.ctx,
+      aceptaTodo,
+      pedir('POST', `/api/cobros/${id}/anular`, { motivo: 'el cliente desistió' }),
+    );
+
+    expect(r.status).toBe(409);
+    expect(errorDe(r).codigo).toBe('TRANSICION_ANULACION_DE_OTRO_RIEL');
+    expect(errorDe(r).mensaje).toBe(MENSAJE_OTRO_RIEL);
+    expect(otro.anular).not.toHaveBeenCalled();
+    expect(await ctx.deps.cobros.obtener(id)).toEqual(antes);
+  });
+
+  it('sondear un cobro anulado responde 409 sin llamar a anular', async () => {
+    const base = armar();
+    const modo = leerModoPrueba({ PRUEBA_MAX_QRS: '10' }, 'qr=mock watcher=mock');
+    if (!esExito(modo)) throw new Error('modo de prueba inválido');
+    const ctx = { ...base.ctx, prueba: modo.valor };
+    const generado = await enrutar(ctx, aceptaTodo, pedir('POST', '/api/pruebas/qr', { vigenciaMinutos: 5 }));
+    const id = String((generado.cuerpo as { cobro: Record<string, unknown> }).cobro['id']);
+    await enrutar(ctx, aceptaTodo, pedir('POST', `/api/cobros/${id}/anular`, { motivo: 'x' }));
+    const anulado = await ctx.deps.cobros.obtener(id);
+    expect(esExito(anulado) && anulado.valor?.estado).toBe('ANULADO');
+    const otro = conOtroRiel(ctx);
+
+    const r = await enrutar(otro.ctx, aceptaTodo, pedir('POST', `/api/cobros/${id}/sondear-anulacion`, {}));
+
+    expect(r.status).toBe(409);
+    expect(errorDe(r).codigo).toBe('TRANSICION_ANULACION_DE_OTRO_RIEL');
+    expect(errorDe(r).mensaje).toBe(MENSAJE_OTRO_RIEL);
+    expect(otro.anular).not.toHaveBeenCalled();
+  });
+
+  it('otra transición no permitida conserva su mensaje', async () => {
+    const { ctx } = armar();
+    const { id } = await crear(ctx);
+    await enrutar(ctx, aceptaTodo, pedir('POST', `/api/cobros/${id}/anular`, { motivo: 'x' }));
+
+    const r = await enrutar(ctx, aceptaTodo, pedir('POST', `/api/cobros/${id}/enviar`));
+
+    expect(r.status).toBe(409);
+    expect(errorDe(r).codigo).toBe('TRANSICION_COBRO_TERMINAL');
+    expect(errorDe(r).mensaje).toBe('El cobro no está en un estado que admita esta operación.');
+  });
+});
+
 describe('revisión manual por la API', () => {
   /** Un cobro con abono por un centavo menos: en revisión y confirmable. */
   async function casoConAbono(ctx: ContextoApi, watcher: PaymentWatcherEnMemoria) {

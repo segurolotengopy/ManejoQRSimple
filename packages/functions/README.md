@@ -14,6 +14,7 @@ Necesita el emulador corriendo (`npm run demo:ui`) y `API_TOKEN_LOCAL` en el ent
 
 | Método | Ruta | Qué hace |
 |---|---|---|
+| `GET` | `/salud` | Responde `200 {"ok":true}` si el proceso atiende. Sin token y sin registro. |
 | `POST` | `/api/cobros` | Crea el cobro y le emite el primer QR. |
 | `GET` | `/api/cobros` | Los cobros que el watcher todavía sigue. |
 | `GET` | `/api/cobros/:id` | El cobro con su rastro de evidencia completo. |
@@ -32,11 +33,18 @@ no necesita el número completo para operar.
 
 ## Autenticación
 
-**No hay endpoint público.** La consola opera la billetera del dueño; cualquiera que
+**No hay endpoint de negocio público.** La consola opera la billetera del dueño; cualquiera que
 pueda crear o anular un cobro sin identificarse es un agujero, no una comodidad de
 desarrollo. El verificador se resuelve antes de mirar la ruta, así que un pedido sin
 token recibe 401 incluso para una ruta inexistente — un 404 antes del 401 le diría a un
 desconocido qué rutas existen.
+
+La única excepción es `GET /salud`, que resuelve el borde (`servidor.ts`) antes de leer
+el cuerpo y el token: así un monitor externo no necesita guardar el token del dueño. No
+devuelve versión ni configuración, y no comprueba Firestore ni el banco. Se llama
+`/salud` y no `/healthz` porque Cloud Run reserva rutas terminadas en `z`. Una ruta parecida
+(`/salud/x`) o un `POST /salud` exigen token. El monitor tiene que sondear con `GET`: como en
+cualquier ruta, `HEAD` y `PUT` responden 405 y `OPTIONS` 204.
 
 Dos implementaciones, y ninguna es "sin autenticación":
 
@@ -55,10 +63,11 @@ node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
 
 ## Códigos de error
 
-`400` cuerpo inválido · `401` sin token o token equivocado · `404` no existe ·
+`400` cuerpo o ruta inválidos · `401` sin token o token equivocado · `404` no existe ·
 `405` método que no aplica a la ruta · **`409` el cobro no está en un estado que admita
 la operación** · `502` un proveedor externo rechazó · `503` un proveedor externo no
-respondió (reintentable).
+respondió (reintentable) · `500 ERROR_INTERNO` excepción no prevista (en la bitácora
+queda solo el nombre del error, nunca el mensaje ni la ruta).
 
 El `409` merece la distinción: el pedido está bien formado, lo que no corresponde es el
 estado. La consola necesita saber si reintentar o refrescar.

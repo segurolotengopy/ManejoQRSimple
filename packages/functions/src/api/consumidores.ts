@@ -24,12 +24,15 @@ import {
   desdeDecimalBob,
   esDelConsumidor,
   esExito,
+  exito,
   idDeCobroDeConsumidor,
   pagoDeCobro,
   vistaPublicaDelPago,
   type Cobro,
+  type ErrorPuerto,
   type PagoDeCobro,
   type PropietarioConsumidor,
+  type Resultado,
 } from '@mqs/qr-core';
 
 import {
@@ -145,13 +148,31 @@ function comoHttpParaConsumidor(err: Parameters<typeof comoHttp>[0]): Respuesta 
 
 const esRespuesta = (v: Cobro | Respuesta): v is Respuesta => 'status' in v;
 
-/** El pago del cobro, si está confirmado. Lee la evidencia solo cuando hace falta. */
-async function pagoDe(ctx: ContextoApi, cobro: Cobro): Promise<PagoDeCobro | null> {
+/**
+ * El pago del cobro, si está confirmado. Lee la evidencia solo cuando hace falta.
+ *
+ * Si la evidencia de un confirmado no se puede leer, es un fallo y no un `null`:
+ * `pago: null` le dice al consumidor que el cobro no está confirmado, y él
+ * necesita `pago.monto` y `confirmadoPor` antes de entregar (docs/10 §4.2).
+ */
+async function pagoDe(
+  ctx: ContextoApi,
+  cobro: Cobro,
+): Promise<Resultado<PagoDeCobro | null, ErrorPuerto>> {
   if (cobro.estado !== 'CONFIRMADO') {
-    return null;
+    return exito(null);
   }
   const registros = await ctx.evidencia.listarDeCobro(cobro.id);
-  return esExito(registros) ? pagoDeCobro(registros.valor) : null;
+  return esExito(registros) ? exito(pagoDeCobro(registros.valor)) : registros;
+}
+
+/** La respuesta de las dos consultas de un cobro: por id y por referencia. */
+async function responderCobro(ctx: ContextoApi, cobro: Cobro): Promise<Respuesta> {
+  const pago = await pagoDe(ctx, cobro);
+  if (!esExito(pago)) {
+    return comoHttpParaConsumidor({ tipo: 'PUERTO', error: pago.error });
+  }
+  return ok({ cobro: aVistaConsumidor(cobro, pago.valor) });
 }
 
 /**
@@ -246,8 +267,14 @@ export async function crearCobro(
     ctx.prueba.corrida.cobros.push(cobro.id);
   }
 
+  // Solo puede fallar sobre un cobro ya confirmado, es decir, en un reintento:
+  // no queda nada a medias y repetir el pedido es seguro.
+  const pago = await pagoDe(ctx, cobro);
+  if (!esExito(pago)) {
+    return comoHttpParaConsumidor({ tipo: 'PUERTO', error: pago.error });
+  }
   const cuerpoRespuesta = {
-    cobro: aVistaConsumidor(cobro, await pagoDe(ctx, cobro)),
+    cobro: aVistaConsumidor(cobro, pago.valor),
     // La imagen viene en la creación para que el consumidor la tenga en una
     // sola llamada: es lo que va a mostrarle a quien paga.
     imagenQrBase64: await imagenDe(ctx, cobro),
@@ -263,7 +290,7 @@ export async function verCobro(
 ): Promise<Respuesta> {
   const cobro = await suCobro(ctx, propietario, id);
   if (esRespuesta(cobro)) return cobro;
-  return ok({ cobro: aVistaConsumidor(cobro, await pagoDe(ctx, cobro)) });
+  return responderCobro(ctx, cobro);
 }
 
 /**
@@ -286,7 +313,7 @@ export async function verCobroPorReferencia(
   }
   const cobro = await suCobro(ctx, propietario, idDeCobroDeConsumidor(propietario.consumidorId, validada.data));
   if (esRespuesta(cobro)) return cobro;
-  return ok({ cobro: aVistaConsumidor(cobro, await pagoDe(ctx, cobro)) });
+  return responderCobro(ctx, cobro);
 }
 
 /** `GET /api/v1/cobros/:id/qr` — la imagen PNG del QR vigente, en base64. */
@@ -424,9 +451,17 @@ export async function listarCobros(
   // La evidencia solo se lee de los confirmados: son los únicos que tienen
   // pago que informar, y leerla de todos multiplicaría las consultas sin dar
   // ningún dato nuevo.
-  const vistas = await Promise.all(
-    cobros.valor.map(async (cobro) => aVistaConsumidor(cobro, await pagoDe(ctx, cobro))),
+  const leidos = await Promise.all(
+    cobros.valor.map(async (cobro) => ({ cobro, pago: await pagoDe(ctx, cobro) })),
   );
+  const vistas: Record<string, unknown>[] = [];
+  for (const { cobro, pago } of leidos) {
+    // Un listado parcial haría conciliar contra datos que faltan: falla entero.
+    if (!esExito(pago)) {
+      return comoHttpParaConsumidor({ tipo: 'PUERTO', error: pago.error });
+    }
+    vistas.push(aVistaConsumidor(cobro, pago.valor));
+  }
 
   return ok({
     desde: desde.toISOString(),

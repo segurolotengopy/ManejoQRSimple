@@ -246,7 +246,7 @@ export async function aplicar(
     return fallo(dePuerto(guardadaEvidencia.error));
   }
 
-  const guardadoCobro = await deps.cobros.guardar(transicion.valor.cobro, cobro.estado);
+  const guardadoCobro = await deps.cobros.guardar(transicion.valor.cobro, cobro);
   if (!esExito(guardadoCobro)) {
     return fallo(dePuerto(guardadoCobro.error));
   }
@@ -350,6 +350,17 @@ export async function enviarQr(
     // llamar a la mensajería: pedirle que mande un QR sin destinatario sería
     // pedirle que lo invente.
     return fallo({ tipo: 'SIN_CANAL_DE_ENVIO', cobroId: cobro.id });
+  }
+  // El mensaje no se puede recoger: todo lo que impediría la transición se
+  // pregunta antes de mandarlo. Un cobro anulado o vencido conserva su QR.
+  const inadmisible = verificarAdmision(cobro, 'QR_ENVIADO');
+  if (inadmisible !== null) {
+    return fallo(deTransicion(inadmisible));
+  }
+  // Nunca se envía un QR vencido (regla #6), aunque el satélite todavía no
+  // haya pasado el cobro a VENCIDO.
+  if (qrEstaVencido(cobro, ahora)) {
+    return fallo({ tipo: 'SIN_QR_VIGENTE', cobroId: cobro.id });
   }
 
   const enviado = await deps.mensajeria.enviarQr(cobro, qr);

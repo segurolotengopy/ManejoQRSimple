@@ -30,8 +30,54 @@ export type OpcionesServidor = {
 
 export function crearServidor(opciones: OpcionesServidor): Server {
   return createServer((req, res) => {
-    void atender(opciones, req, res);
+    // Sin este `catch`, una excepción no prevista es un rechazo sin manejar y
+    // tumba el proceso entero.
+    atender(opciones, req, res).catch((causa: unknown) => {
+      atenderFallo(opciones, req, res, causa);
+    });
   });
+}
+
+function cabecerasDe(origenPermitido: string): Record<string, string> {
+  return {
+    'Content-Type': 'application/json; charset=utf-8',
+    // Un solo origen, nunca `*`: esta API crea y anula cobros.
+    'Access-Control-Allow-Origin': origenPermitido,
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  };
+}
+
+/** La URL del pedido, o `null` si no se puede interpretar (p. ej. `//`). */
+function interpretarUrl(ruta: string): URL | null {
+  try {
+    return new URL(ruta, 'http://localhost');
+  } catch {
+    return null;
+  }
+}
+
+/** Último recurso: algo lanzó mientras se atendía el pedido. */
+function atenderFallo(
+  opciones: OpcionesServidor,
+  req: IncomingMessage,
+  res: ServerResponse,
+  causa: unknown,
+): void {
+  // El cliente cortó antes de terminar de mandar: no hay a quién responder ni
+  // nada que diagnosticar, y cualquiera puede hacerlo en cantidad.
+  if (req.destroyed && !req.complete) {
+    return;
+  }
+  if (res.headersSent) {
+    res.destroy();
+  } else {
+    res.writeHead(500, cabecerasDe(opciones.origenPermitido));
+    res.end(JSON.stringify({ error: { codigo: 'ERROR_INTERNO', mensaje: 'Error interno.' } }));
+  }
+  // Solo el nombre: el mensaje y la ruta pueden llevar datos.
+  const nombre = causa instanceof Error ? causa.name : 'desconocido';
+  opciones.registro?.agregar('error', 'api', `Excepción no prevista al atender un pedido: ${nombre}`);
 }
 
 async function atender(
@@ -39,13 +85,23 @@ async function atender(
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
-  const cabeceras: Record<string, string> = {
-    'Content-Type': 'application/json; charset=utf-8',
-    // Un solo origen, nunca `*`: esta API crea y anula cobros.
-    'Access-Control-Allow-Origin': opciones.origenPermitido,
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  };
+  const cabeceras = cabecerasDe(opciones.origenPermitido);
+
+  // Antes de autenticar, así que cualquiera llega hasta acá: no se registra.
+  const url = interpretarUrl(req.url ?? '/');
+  if (url === null) {
+    res.writeHead(400, cabeceras);
+    res.end(JSON.stringify({ error: { codigo: 'RUTA_INVALIDA', mensaje: 'La ruta no es válida.' } }));
+    return;
+  }
+
+  // La única respuesta sin token: dice que el proceso atiende, y nada más. No
+  // es `/healthz` porque Cloud Run reserva rutas terminadas en `z`.
+  if (req.method === 'GET' && url.pathname === '/salud') {
+    res.writeHead(200, cabeceras);
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, cabeceras);
@@ -77,7 +133,6 @@ async function atender(
     }
   }
 
-  const url = new URL(req.url ?? '/', 'http://localhost');
   const peticion: Peticion = {
     metodo,
     ruta: url.pathname,

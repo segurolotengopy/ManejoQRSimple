@@ -4,7 +4,9 @@
 > trabajo y antes de cualquier pausa. Al retomar, leer esto primero.
 > Nunca contiene secretos — solo estado, decisiones y próximos pasos.
 
-**Última actualización:** 2026-12-25, «Análisis BNB»: la sonda de GitHub **ya corre sola, pero cada 4 a 7 h** y no cada 15 min; su chequeo quedó en 8 h de periodo y 4 h de margen (doc 08 de BNB). Alerta por silencio probada. El filtro de Gmail de segurolotengo.py ahora deja en la bandeja los DOWN de todos los proyectos. El entorno `bnb-aviso` de GitHub solo admite `main`, con sus revisores intactos. Pendiente, sin decidir: otra segunda sonda que sea puntual.
+**Última actualización:** 2027-01-01, «Pendientes»: **cerrados los residuales de 4B2-bis y 4E** (salvo el de la detección de otro riel que termina en `RECHAZADO`, ver «Riesgos abiertos»), corregido que `enviarQr` mandaba el mensaje **antes** de comprobar el estado y el vencimiento del cobro, y construida la parte HTTP de 4C (`GET /salud` sin token y el borde de la API que ya no deja pedidos sin atrapar). Nada desplegado ni probado contra el banco.
+
+Antes, 2026-12-25, «Análisis BNB»: la sonda de GitHub **ya corre sola, pero cada 4 a 7 h** y no cada 15 min; su chequeo quedó en 8 h de periodo y 4 h de margen (doc 08 de BNB). Alerta por silencio probada. El filtro de Gmail de segurolotengo.py ahora deja en la bandeja los DOWN de todos los proyectos. El entorno `bnb-aviso` de GitHub solo admite `main`, con sus revisores intactos. Pendiente, sin decidir: otra segunda sonda que sea puntual.
 
 Antes, 2026-12-24, «Análisis BNB»: **monitoreo externo del webhook `bnbAviso` en marcha** (#126): Worker de Cloudflare cada 5 min y workflow de GitHub cada 15 min, con los chequeos `bnb-aviso-cloudflare` y `bnb-aviso-github` de Healthchecks en verde. Probado el 24/12 con una falla provocada en la sonda de GitHub: llegaron los correos DOWN y UP. El entorno `monitoreo` solo admite `main`. Pendiente: ver una corrida automática del workflow; probar la alerta por silencio; un filtro de Gmail saca esos correos de la bandeja de entrada. `bnb-gateway` admite `http` solo con `BNB_ENV=test` declarado (#130). El BNB sigue sin responder.
 
@@ -886,18 +888,27 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
   por 4E (PR #128):** vive en Firestore (`cuposConsumidor/{consumidorId}`) y falla cerrado. Lo que
   queda de él está en el bullet siguiente.
 
-- **Residuales conocidos de 4B2-bis (#125) y 4E (#128)** — dueño: Claude; anotados el 2026-12-23,
-  sin construir. Ninguno es regresión frente a lo que estaba en vivo.
-  - **Media:** `guardar` (`firestore-store/src/repositorio.ts` y su mock) compara solo `estado` en su
-    precondición y no `qrVersion`. Propuesta: comparar también `qrVersion`.
+- **Residuales de 4B2-bis (#125) y 4E (#128)** — cerrados el 2027-01-01: `guardar` compara estado y
+  `qrVersion`; el 409 de otro riel tiene mensaje propio; `sondearAnulacion` compara el riel; la
+  espera en la cola del cupo tiene límite (por tiempo, no por cantidad) y una transacción vencida ya
+  no lee ni escribe. Quedan:
   - **Baja:** una detección de otro riel que termina en `RECHAZADO` deja el QR sin anular. Hoy lo
-    contiene `verificarProduccion`.
-  - **Baja:** el 409 `TRANSICION_ANULACION_DE_OTRO_RIEL` no tiene mensaje propio.
-  - **Anterior a #125:** `sondearAnulacion` no compara el riel.
-  - **4E (también en `docs/11`):** (1) la cola por clave no tiene tope de llamadas en espera: con el
-    contador caído, un 503 puede tardar hasta N×5 s con N pedidos simultáneos del mismo consumidor;
-    falta un tope por clave que devuelva `INDISPONIBLE`. (2) Al vencer el límite no se cancela la
-    transacción vencida: puede completarse después y gastar un lugar sin haber emitido nada.
+    contiene `verificarProduccion`. **Reabrir antes de 4H o de cablear el BNB en `composicion`.**
+  - **4E:** un commit ya enviado puede completarse después del límite: gasta un lugar, nunca regala
+    cupo.
+  - **Baja:** si otro proceso anula el cobro entre la lectura y el envío, el mensaje de `enviarQr`
+    sale igual (el QR ya está anulado en el banco y la transición da `CONFLICTO`).
+
+- **Reportados por «Walisuma Site» y confirmados leyendo el código (2027-01-01):**
+  - **Alta, abierto:** un cobro puede quedar detenido en `PAGO_DETECTADO` si falla algo entre esa
+    escritura y la de `CONFIRMADO` (`cobrar.ts`, `verificarPago`): ni la pasada, ni la consola, ni el
+    cierre diario lo retoman. Requiere decisión del dueño sobre el falso duplicado (regla 7).
+  - **Media, abierto:** `avisar.ts` cierra como `COBRO_INCONSISTENTE` un aviso cuya lectura falló.
+    Va después de #127.
+  - **Corregido:** la consulta del consumidor respondía `CONFIRMADO` con `pago: null` si fallaba la
+    lectura de la evidencia; ahora responde 503 o 502.
+  - **Media, abierto (anterior):** si la evidencia se lee bien pero no trae la confirmación,
+    `pagoDeCobro` sigue dando `null` en un cobro `CONFIRMADO`.
   - **4E, medición:** la ráfaga entre instancias del cupo se midió solo en el emulador de Firestore,
     no contra Firestore real.
   - **4E, `.env.example`:** `CONSUMIDOR_MAX_QRS_POR_HORA` no figura en el archivo. Agregarlo requiere

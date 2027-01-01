@@ -25,9 +25,11 @@ import {
   fallo,
   registrarDeteccion,
   idDeCobroDeConsumidor,
+  verificarPago,
   type Centavos,
   type Cobro,
   type CupoStore,
+  type EvidenceStore,
   type QrProvider,
   type SolicitudQr,
 } from '@mqs/qr-core';
@@ -433,6 +435,133 @@ describe('estado del cobro', () => {
     const { ctx } = armar();
     const r = await enrutar(ctx, verificador, pedir('GET', '/api/v1/cobros/no-existe'));
     expect(r.status).toBe(404);
+  });
+});
+
+describe('un confirmado cuya evidencia no se puede leer no se informa sin pago', () => {
+  /** El mismo almacén, pero que ya no puede leer. */
+  function conLecturaCaida(base: EvidenceStore, reintentable: boolean): EvidenceStore {
+    return {
+      agregar: (registro) => base.agregar(registro),
+      listarDeCobro: () =>
+        Promise.resolve(
+          fallo({
+            tipo: reintentable ? 'INDISPONIBLE' : 'RESPUESTA_INVALIDA',
+            mensaje: 'Firestore falló leyendo la evidencia',
+            reintentable,
+            codigoProveedor: '14',
+          }),
+        ),
+    };
+  }
+
+  function sinEvidencia(ctx: ContextoApi, reintentable: boolean): ContextoApi {
+    const evidencia = conLecturaCaida(ctx.evidencia, reintentable);
+    return { ...ctx, evidencia, deps: { ...ctx.deps, evidencia } };
+  }
+
+  /** Un cobro confirmado por el camino real: la consulta al banco, no el consumidor. */
+  async function conCobroConfirmado() {
+    const qr = new QrContandoAnulaciones(() => AHORA);
+    const base = armar(qr);
+    const id = String(cobroDe(await crear(base.ctx))['id']);
+
+    const guardado = await base.cobros.obtener(id);
+    if (!esExito(guardado) || guardado.valor?.qrVigente == null) throw new Error('debería tener QR');
+    const referencia = guardado.valor.qrVigente.referenciaProveedor;
+    base.watcher.cargarAbono(
+      referencia,
+      registrarDeteccion({
+        idDeduplicacion: `baneco:${referencia}:tx-1`,
+        montoCentavos: monto(15_050),
+        ocurridoEn: AHORA,
+        origen: 'watcher-baneco',
+        referencia: null,
+      }),
+    );
+    await verificarPago(base.ctx.deps, guardado.valor, AHORA);
+
+    const confirmado = await base.cobros.obtener(id);
+    if (!esExito(confirmado) || confirmado.valor?.estado !== 'CONFIRMADO') {
+      throw new Error('debería estar confirmado');
+    }
+    return { ...base, qr, id };
+  }
+
+  const consultas = (ctx: ContextoApi, id: string) =>
+    [
+      ['por id', () => enrutar(ctx, verificador, pedir('GET', `/api/v1/cobros/${id}`))],
+      [
+        'por referencia',
+        () =>
+          enrutar(
+            ctx,
+            verificador,
+            pedir('GET', `/api/v1/cobros/por-referencia/${COBRO.referenciaExterna}`),
+          ),
+      ],
+      ['listado', () => enrutar(ctx, verificador, pedir('GET', '/api/v1/cobros'))],
+      ['POST repetido', () => crear(ctx)],
+    ] as const;
+
+  it.each([
+    [true, 503, 'SERVICIO_NO_DISPONIBLE', 'Un servicio externo no respondió. Reintentá.'],
+    [false, 502, 'PROVEEDOR_RECHAZO', 'Un servicio externo rechazó la operación.'],
+  ] as const)(
+    'reintentable: %s responde %i sin detalle técnico en las cuatro lecturas',
+    async (reintentable, status, codigo, mensaje) => {
+      const { ctx, id } = await conCobroConfirmado();
+
+      for (const [caso, consultar] of consultas(sinEvidencia(ctx, reintentable), id)) {
+        const r = await consultar();
+        expect([caso, r.status]).toEqual([caso, status]);
+        // Igualdad exacta: ni `detalle`, ni el cobro, ni un listado a medias.
+        expect(r.cuerpo).toEqual({ error: { codigo, mensaje } });
+      }
+    },
+  );
+
+  it('en el listado, un solo confirmado ilegible hace fallar el listado entero', async () => {
+    const { ctx } = await conCobroConfirmado();
+    await crear(ctx, TOKEN_A, { ...COBRO, referenciaExterna: 'ref-sin-pagar' });
+
+    const r = await enrutar(
+      sinEvidencia(ctx, true),
+      verificador,
+      pedir('GET', '/api/v1/cobros'),
+    );
+
+    expect(r.status).toBe(503);
+    expect(cuerpoDe(r)['cobros']).toBeUndefined();
+  });
+
+  it('el POST repetido que falla no deja nada a medias y el siguiente lo devuelve con su pago', async () => {
+    const { ctx, cobros, evidencia, qr, id } = await conCobroConfirmado();
+    const cobroAntes = await cobros.obtener(id);
+    const evidenciaAntes = await evidencia.listarDeCobro(id);
+
+    expect((await crear(sinEvidencia(ctx, true))).status).toBe(503);
+
+    expect(qr.emisiones).toBe(1);
+    expect(qr.anulaciones).toEqual([]);
+    expect(await cobros.obtener(id)).toEqual(cobroAntes);
+    expect(await evidencia.listarDeCobro(id)).toEqual(evidenciaAntes);
+
+    const recuperado = await crear(ctx);
+    expect(recuperado.status).toBe(200);
+    expect(cobroDe(recuperado)['pago']).toMatchObject({ monto: '150.50' });
+  });
+
+  it('un cobro sin confirmar no depende de la evidencia: 200 y pago null', async () => {
+    const { ctx } = armar();
+    const id = String(cobroDe(await crear(ctx))['id']);
+
+    for (const [caso, consultar] of consultas(sinEvidencia(ctx, true), id)) {
+      const r = await consultar();
+      expect([caso, r.status]).toEqual([caso, 200]);
+      const visto = caso === 'listado' ? (cuerpoDe(r)['cobros'] as Cuerpo[])[0] : cobroDe(r);
+      expect([caso, visto?.['pago']]).toEqual([caso, null]);
+    }
   });
 });
 

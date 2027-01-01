@@ -288,6 +288,108 @@ describe('CupoFirestore: cola por clave dentro del proceso', () => {
     expect(esFallo(r) && r.error.tipo).toBe('INDISPONIBLE');
   });
 
+  it('con el contador caído, los que esperaron de más salen sin abrir transacción', async () => {
+    vi.useFakeTimers();
+    let abiertas = 0;
+    const db = dobleDe(() => {
+      abiertas += 1;
+      return new Promise(() => undefined);
+    });
+    const store = new CupoFirestore(db, 5_000);
+    const llamadas = Array.from({ length: 10 }, () => store.consumir('novuchat', AHORA, HORA, 60));
+    let resueltas = 0;
+    for (const llamada of llamadas) {
+      void llamada.then(() => {
+        resueltas += 1;
+      });
+    }
+
+    // Peor caso ≈ 2 × límite, no 10 × límite.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(resueltas).toBe(10);
+    const resultados = await Promise.all(llamadas);
+    expect(resultados.every((r) => esFallo(r) && r.error.tipo === 'INDISPONIBLE' && r.error.reintentable)).toBe(
+      true,
+    );
+    expect(abiertas).toBe(2);
+    await vaciar();
+    expect(store.clavesEnCola).toBe(0);
+  });
+
+  it('si la lectura responde después del límite, no se escribe', async () => {
+    vi.useFakeTimers();
+    let cuerpo: Promise<unknown> | undefined;
+    const escritos: unknown[] = [];
+    const db = dobleDe((fn) => {
+      cuerpo = fn({
+        get: () =>
+          new Promise((resolver) => {
+            setTimeout(() => {
+              resolver({ exists: false, data: () => undefined });
+            }, 6_000);
+          }),
+        set: (_ref, d) => {
+          escritos.push(d);
+        },
+      });
+      return cuerpo;
+    });
+    const pendiente = new CupoFirestore(db, 5_000).consumir('novuchat', AHORA, HORA, 60);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(esFallo(await pendiente)).toBe(true);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await cuerpo;
+    expect(escritos).toEqual([]);
+  });
+
+  it('el reintento de una transacción ya vencida no lee ni escribe', async () => {
+    vi.useFakeTimers();
+    let cuerpo: ((tx: DobleTx) => Promise<unknown>) | undefined;
+    const db = dobleDe((fn) => {
+      cuerpo = fn;
+      return new Promise(() => undefined);
+    });
+    const pendiente = new CupoFirestore(db, 5_000).consumir('novuchat', AHORA, HORA, 60);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(esFallo(await pendiente)).toBe(true);
+
+    let lecturas = 0;
+    let escrituras = 0;
+    expect(cuerpo).toBeDefined();
+    await cuerpo?.({
+      get: () => {
+        lecturas += 1;
+        return Promise.resolve({ exists: false, data: () => undefined });
+      },
+      set: () => {
+        escrituras += 1;
+      },
+    });
+    expect(lecturas).toBe(0);
+    expect(escrituras).toBe(0);
+  });
+
+  it('tras un vencimiento, una llamada nueva de la misma clave funciona', async () => {
+    vi.useFakeTimers();
+    let abiertas = 0;
+    const db = dobleDe((fn) => {
+      abiertas += 1;
+      if (abiertas === 1) return new Promise(() => undefined);
+      return fn({
+        get: () => Promise.resolve({ exists: false, data: () => undefined }),
+        set: () => undefined,
+      });
+    });
+    const store = new CupoFirestore(db, 5_000);
+    const primera = store.consumir('novuchat', AHORA, HORA, 60);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(esFallo(await primera)).toBe(true);
+
+    expect(await store.consumir('novuchat', AHORA, HORA, 60)).toEqual({ ok: true, valor: true });
+    await vaciar();
+    expect(store.clavesEnCola).toBe(0);
+  });
+
   it('una excepción inesperada al empezar es un fallo y no rompe la cola', async () => {
     let llamadas = 0;
     const db = {

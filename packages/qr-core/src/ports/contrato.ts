@@ -337,6 +337,26 @@ export const CASOS_COBRO_REPOSITORY: ReadonlyArray<CasoDeContrato<CobroRepositor
     },
   },
   {
+    nombre: 'listarPendientes incluye los que quedaron con el pago detectado sin conciliar',
+    ejecutar: async (repo) => {
+      const base = cobroDeContrato();
+      exigirExito(
+        await repo.guardar({ ...base, id: 'contrato-a-medias', cuentaCobro: 'cuenta-m', estado: 'PAGO_DETECTADO' }),
+        'guardar a medias',
+      );
+      exigirExito(
+        await repo.guardar({ ...base, id: 'contrato-cerrado', cuentaCobro: 'cuenta-m', estado: 'CONFIRMADO' }),
+        'guardar confirmado',
+      );
+
+      const pendientes = exigirExito(await repo.listarPendientes('cuenta-m'), 'listar pendientes');
+      afirmar(
+        pendientes.length === 1 && pendientes[0]?.id === 'contrato-a-medias',
+        'un pago detectado sin conciliar se sigue mirando; un confirmado no',
+      );
+    },
+  },
+  {
     nombre: 'listar por estado devuelve solo los cobros de ese estado',
     ejecutar: async (repo) => {
       const base = cobroDeContrato();

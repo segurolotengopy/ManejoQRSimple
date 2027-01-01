@@ -617,7 +617,7 @@ describe('contarSinCuentaDeCobro()', () => {
     await expect(contarSinCuentaDeCobro(db, 'cuenta-a')).resolves.toEqual(contado(0, 0));
   });
 
-  it.each(['QR_ACTIVO', 'ENVIADO', 'COMPROBANTE_RECIBIDO'])(
+  it.each(['QR_ACTIVO', 'ENVIADO', 'COMPROBANTE_RECIBIDO', 'PAGO_DETECTADO'])(
     'un cobro %s de otra cuenta cuenta aparte',
     async (estado) => {
       await db

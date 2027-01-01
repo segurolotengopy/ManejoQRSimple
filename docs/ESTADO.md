@@ -900,11 +900,22 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
     sale igual (el QR ya está anulado en el banco y la transición da `CONFLICTO`).
 
 - **Reportados por «Walisuma Site» y confirmados leyendo el código (2027-01-01):**
-  - **Alta, abierto:** un cobro puede quedar detenido en `PAGO_DETECTADO` si falla algo entre esa
-    escritura y la de `CONFIRMADO` (`cobrar.ts`, `verificarPago`): ni la pasada, ni la consola, ni el
-    cierre diario lo retoman. Requiere decisión del dueño sobre el falso duplicado (regla 7).
+  - **Alta, corregido:** un cobro podía quedar detenido en `PAGO_DETECTADO` si algo fallaba antes de
+    `CONFIRMADO`. Ahora sigue entre los pendientes y `verificarPago` lo retoma preguntándole de nuevo
+    al banco; desde ese estado no se anula el QR ni vence.
+  - **Media, abierto (decisión del dueño):** si el corte cae entre la evidencia `PAGO_CONCILIADO` y el
+    estado `CONFIRMADO`, o si dos verificaciones coinciden en ese instante, el reintento lo ve como
+    duplicado y lo manda a `EN_REVISION`: lo confirma una persona. En la coincidencia, la evidencia
+    puede quedar con un rechazo que no llegó a aplicarse. Nunca confirma de más.
+  - **Baja:** si el banco deja de reportar el abono de un cobro en `PAGO_DETECTADO`, se lo sigue
+    consultando y no pasa solo a revisión.
+  - **Baja, decisión del dueño:** si al retomar el banco reporta **otra** transacción y concilia, el
+    cobro se confirma con esa; si la primera también era un crédito real, el cierre diario no avisa
+    que sobra plata. Exige dos pagos sobre un QR de un solo uso.
+  - **Antes de publicarlo:** listar los cobros en `PAGO_DETECTADO`; la primera pasada los retoma y
+    puede confirmarlos y avisar al consumidor.
   - **Media, abierto:** `avisar.ts` cierra como `COBRO_INCONSISTENTE` un aviso cuya lectura falló.
-    Va después de #127.
+    Lo toma «Cobrador», sobre #127.
   - **Corregido:** la consulta del consumidor respondía `CONFIRMADO` con `pago: null` si fallaba la
     lectura de la evidencia; ahora responde 503 o 502.
   - **Media, abierto (anterior):** si la evidencia se lee bien pero no trae la confirmación,

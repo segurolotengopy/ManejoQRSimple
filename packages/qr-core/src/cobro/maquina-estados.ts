@@ -166,7 +166,9 @@ const ORIGENES_PERMITIDOS: Readonly<Record<TipoEvento, readonly EstadoCobro[]>> 
   // QR_ACTIVO también: si WhatsApp entregó el QR pero reportó una falla, el
   // cliente puede pagarlo sin que el cobro haya pasado a ENVIADO. Manda el
   // banco, no nuestro registro del envío (regla #1).
-  PAGO_DETECTADO: ['QR_ACTIVO', 'ENVIADO', 'COMPROBANTE_RECIBIDO'],
+  // Desde PAGO_DETECTADO: al retomar un cobro cortado, el banco puede reportar
+  // algo distinto de lo ya registrado, y eso tiene que quedar en la evidencia.
+  PAGO_DETECTADO: ['QR_ACTIVO', 'ENVIADO', 'COMPROBANTE_RECIBIDO', 'PAGO_DETECTADO'],
   PAGO_CONCILIADO: ['PAGO_DETECTADO'],
   CONCILIACION_FALLIDA: ['PAGO_DETECTADO'],
   QR_VENCIDO: ['QR_ACTIVO', 'ENVIADO'],

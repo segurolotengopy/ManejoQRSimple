@@ -1096,3 +1096,120 @@ describe('la constancia de anulación es del riel del QR', () => {
     expect(simulado.estaAnulado(REFERENCIA)).toBe(false);
   });
 });
+
+describe('un corte tras detectar el pago no deja el cobro detenido (regla #7)', () => {
+  const caido: ErrorPuerto = {
+    tipo: 'INDISPONIBLE',
+    mensaje: 'firestore caído',
+    reintentable: true,
+    codigoProveedor: null,
+  };
+
+  /** Un cobro pagado cuya verificación se cortó antes de conciliar. */
+  async function aMedioConciliar() {
+    const armado = armar();
+    const cobro = await hastaEnviado(armado.deps);
+    armado.watcher.cargarAbono(REFERENCIA, abono());
+    const corte = vi
+      .spyOn(armado.deps.cobros, 'deteccionesAplicadas')
+      .mockResolvedValueOnce({ ok: false, error: caido });
+    const cortado = await verificarPago(armado.deps, cobro, enMinutos(31));
+    corte.mockRestore();
+    expect(esExito(cortado)).toBe(false);
+    const guardado = await armado.cobros.obtener(cobro.id);
+    if (!esExito(guardado) || guardado.valor === null) throw new Error('debería estar guardado');
+    expect(guardado.valor.estado).toBe('PAGO_DETECTADO');
+    return { ...armado, cobro: guardado.valor };
+  }
+
+  it('la verificación siguiente lo concilia, sin repetir la detección', async () => {
+    const { deps, cobro, evidencia, mensajeria } = await aMedioConciliar();
+
+    const r = await verificarPago(deps, cobro, enMinutos(40));
+
+    expect(esExito(r) && r.valor.tipo).toBe('CONFIRMADO');
+    const registros = await evidencia.listarDeCobro(cobro.id);
+    expect(esExito(registros) && registros.valor.map((x) => x.hacia)).toEqual([
+      'QR_ACTIVO',
+      'ENVIADO',
+      'PAGO_DETECTADO',
+      'CONFIRMADO',
+    ]);
+    expect(mensajeria.enviados.map((m) => m.tipo)).toEqual(['qr', 'confirmacion']);
+  });
+
+  it('con el QR ya vencido, vigilar concilia el pago hecho en término', async () => {
+    const { deps, cobro, qr } = await aMedioConciliar();
+
+    const r = await vigilar(deps, cobro, TRAS_VENCER);
+
+    expect(esExito(r) && r.valor.tipo).toBe('CONFIRMADO');
+    expect(qr.estaAnulado(REFERENCIA)).toBe(false);
+  });
+
+  it('si el banco ya no reporta el abono, no confirma, no anula y no vence', async () => {
+    // La evidencia guardada no alcanza: se concilia lo que el banco responde ahora.
+    const { deps, cobro, qr, cobros } = await aMedioConciliar();
+    const sinAbono = { ...deps, watcher: new PaymentWatcherEnMemoria() };
+
+    const r = await vigilar(sinAbono, cobro, TRAS_VENCER);
+
+    expect(esExito(r) && r.valor.tipo).toBe('SIN_ABONO');
+    expect(qr.estaAnulado(REFERENCIA)).toBe(false);
+    const guardado = await cobros.obtener(cobro.id);
+    expect(esExito(guardado) && guardado.valor?.estado).toBe('PAGO_DETECTADO');
+  });
+
+  it('al retomarlo exige lo mismo de siempre: otro monto va a revisión', async () => {
+    const { deps, cobro } = await aMedioConciliar();
+    const watcher = new PaymentWatcherEnMemoria();
+    watcher.cargarAbono(REFERENCIA, abono({ monto: MONTO - 1 }));
+
+    const r = await verificarPago({ ...deps, watcher }, cobro, enMinutos(40));
+
+    expect(esExito(r) && r.valor.tipo).toBe('EN_REVISION');
+    // La persona que lo revise ve lo que el banco responde ahora, no lo viejo.
+    const registros = await deps.evidencia.listarDeCobro(cobro.id);
+    const detecciones = esExito(registros) ? registros.valor.filter((x) => x.evento === 'PAGO_DETECTADO') : [];
+    expect(detecciones.map((x) => x.datos['montoCentavos'])).toEqual([MONTO, MONTO - 1]);
+  });
+
+  it('si al retomarlo el banco reporta otra transacción, concilia esa y queda registrada', async () => {
+    const { deps, cobro } = await aMedioConciliar();
+    const watcher = new PaymentWatcherEnMemoria();
+    watcher.cargarAbono(REFERENCIA, { ...abono(), idDeduplicacion: 'baneco:mock-qr-000001:tx-2' });
+
+    const r = await verificarPago({ ...deps, watcher }, cobro, enMinutos(40));
+
+    expect(esExito(r) && r.valor.tipo).toBe('CONFIRMADO');
+    const registros = await deps.evidencia.listarDeCobro(cobro.id);
+    const detecciones = esExito(registros) ? registros.valor.filter((x) => x.evento === 'PAGO_DETECTADO') : [];
+    expect(detecciones.map((x) => x.datos['idDeduplicacion'])).toEqual([
+      'baneco:mock-qr-000001:tx-1',
+      'baneco:mock-qr-000001:tx-2',
+    ]);
+  });
+
+  it('cortado entre la evidencia de conciliación y el estado, lo decide una persona', async () => {
+    const { deps, watcher, cobros } = armar();
+    const cobro = await hastaEnviado(deps);
+    watcher.cargarAbono(REFERENCIA, abono());
+    const guardar = cobros.guardar.bind(cobros);
+    const corte = vi
+      .spyOn(deps.cobros, 'guardar')
+      .mockImplementation((nuevo, esperado) =>
+        nuevo.estado === 'CONFIRMADO'
+          ? Promise.resolve({ ok: false, error: caido })
+          : guardar(nuevo, esperado),
+      );
+    await verificarPago(deps, cobro, enMinutos(31));
+    corte.mockRestore();
+    const guardado = await cobros.obtener(cobro.id);
+    if (!esExito(guardado) || guardado.valor === null) throw new Error('debería estar guardado');
+
+    const r = await verificarPago(deps, guardado.valor, enMinutos(40));
+
+    expect(esExito(r) && r.valor.tipo).toBe('EN_REVISION');
+    expect(esExito(r) && r.valor.tipo === 'EN_REVISION' && r.valor.motivo.tipo).toBe('DUPLICADO');
+  });
+});

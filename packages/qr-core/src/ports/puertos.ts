@@ -134,8 +134,9 @@ export interface CobroRepository {
    * Cobros que el watcher debe seguir mirando: los que esperan un pago
    * (`QR_ACTIVO`, `ENVIADO`, `COMPROBANTE_RECIBIDO`). `QR_ACTIVO` está porque
    * WhatsApp puede entregar el QR aunque reporte una falla, y porque su QR
-   * también hay que anularlo al vencer. Es la pregunta del satélite, no la de
-   * la consola.
+   * también hay que anularlo al vencer. También `PAGO_DETECTADO`: si algo se
+   * cortó antes de conciliar, sin esto se quedaría ahí. Es la pregunta del
+   * satélite, no la de la consola.
    *
    * Solo los de esa cuenta de cobro: el watcher de una cuenta no le pregunta a
    * su banco por QRs de otra.

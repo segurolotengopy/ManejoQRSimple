@@ -86,14 +86,15 @@ async function hastaConfirmado(
   deps: ReturnType<typeof armar>['deps'],
   watcher: PaymentWatcherEnMemoria,
   cobro = unCobroDeConsumidor({ montoCentavos: bs(MONTO) }),
+  referencia = REFERENCIA,
 ) {
   const emitido = await emitirQr(deps, cobro, VENCE, T0);
   if (!esExito(emitido)) throw new Error('emitir debería funcionar');
 
   watcher.cargarAbono(
-    REFERENCIA,
+    referencia,
     registrarDeteccion({
-      idDeduplicacion: `baneco:${REFERENCIA}:tx-1`,
+      idDeduplicacion: `baneco:${referencia}:tx-1`,
       montoCentavos: bs(MONTO),
       ocurridoEn: enMinutos(30),
       origen: 'watcher-baneco',
@@ -350,18 +351,106 @@ describe('la escalera de reintentos', () => {
   });
 });
 
+describe('el presupuesto de tiempo por tanda', () => {
+  async function tres() {
+    const caido = new NotificadorCaido();
+    const { deps, watcher, avisos, depsAviso } = armar(caido);
+    for (const n of [1, 2, 3]) {
+      await hastaConfirmado(
+        deps,
+        watcher,
+        unCobroDeConsumidor({
+          id: `cobro-${String(n)}`,
+          montoCentavos: bs(MONTO),
+          consumidor: { consumidorId: 'novuchat', referenciaExterna: `ref-000${String(n)}` },
+        }),
+        `mock-qr-00000${String(n)}`,
+      );
+    }
+    return { caido, avisos, depsAviso };
+  }
+
+  it('al agotarse deja de empezar avisos y los pospone intactos', async () => {
+    const { caido, avisos, depsAviso } = await tres();
+    // Cada lectura del reloj avanza 20 s: tras el segundo intento ya pasó el tope de 30 s.
+    let t = 0;
+    const reloj = () => {
+      t += 20_000;
+      return t;
+    };
+
+    const r = await entregarAvisos(depsAviso, enMinutos(32), 50, 30_000, reloj);
+
+    expect(esExito(r) && r.valor.intentados).toBe(2);
+    expect(esExito(r) && r.valor.pospuestos).toBe(1);
+    expect(caido.intentos).toBe(2);
+    // El pospuesto no se tocó: sigue pendiente, sin intentos gastados.
+    const sinTocar = ['cobro-1', 'cobro-2', 'cobro-3'].filter((id) => avisos.ver(id)?.intentos === 0);
+    expect(sinTocar).toHaveLength(1);
+  });
+
+  it('con presupuesto cero igual intenta uno: la pasada no se queda sin avanzar', async () => {
+    const { caido, depsAviso } = await tres();
+    const r = await entregarAvisos(depsAviso, enMinutos(32), 50, 0, () => 0);
+    expect(esExito(r) && r.valor.intentados).toBe(1);
+    expect(esExito(r) && r.valor.pospuestos).toBe(2);
+    expect(caido.intentos).toBe(1);
+  });
+
+  it('la pasada siguiente retoma los pospuestos', async () => {
+    const { caido, depsAviso } = await tres();
+    await entregarAvisos(depsAviso, enMinutos(32), 50, 0, () => 0);
+    const segunda = await entregarAvisos(depsAviso, enMinutos(32), 50, 0, () => 0);
+    // Los 2 pospuestos entran (el primero está esperando su reintento), uno por pasada.
+    expect(esExito(segunda) && segunda.valor.intentados).toBe(1);
+    expect(caido.intentos).toBe(2);
+  });
+});
+
+describe('un aviso que no llega a la cola', () => {
+  it('se informa por el gancho, sin deshacer la confirmación', async () => {
+    const llamadas: string[] = [];
+    const { deps, watcher } = armar();
+    const conGancho = {
+      ...deps,
+      avisos: new ColaRota(),
+      alNoEncolarAviso: (id: string, e: ErrorPuerto) => llamadas.push(`${id}:${e.tipo}`),
+    };
+    const cobro = await hastaConfirmado(conGancho, watcher);
+    expect(cobro.estado).toBe('CONFIRMADO');
+    expect(llamadas).toEqual([`${cobro.id}:INDISPONIBLE`]);
+  });
+});
+
+describe('un gancho de log que falla', () => {
+  it('no tumba la confirmación', async () => {
+    const { deps, watcher } = armar();
+    const conGancho = {
+      ...deps,
+      avisos: new ColaRota(),
+      alNoEncolarAviso: () => {
+        throw new Error('el log falló');
+      },
+    };
+    const cobro = await hastaConfirmado(conGancho, watcher);
+    expect(cobro.estado).toBe('CONFIRMADO');
+  });
+});
+
 describe('describirAvisos()', () => {
   it('resume sin nombrar a nadie', () => {
     const linea = describirAvisos({
       intentados: 3,
       entregados: ['cons-a'],
       sinDestino: ['cons-b'],
+      consumidoresSinDestino: ['novuchat'],
+      pospuestos: 2,
       inconsistentes: [],
       reintentar: ['cons-c'],
       pendientes: 1,
     });
     expect(linea).toBe(
-      'intentados=3 entregados=1 sinDestino=1 reintentar=1 inconsistentes=0 pendientes=1',
+      'intentados=3 entregados=1 sinDestino=1 pospuestos=2 reintentar=1 inconsistentes=0 pendientes=1',
     );
   });
 });

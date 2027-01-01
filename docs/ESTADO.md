@@ -835,16 +835,21 @@ ver la decisión 25. Para que un cobro real llegue a `ENVIADO` por WhatsApp sigu
           Firestore que faltaba para `listarParaEnviar` (el emulador no lo exige; en
           Firestore real cada pasada habría fallado y ningún aviso saldría). El ejemplo de verificación de `docs/10` §4.6 no miraba `t` y
           lanzaba con firmas de otro largo; se reemplazó.
-        - **Siguen abiertos, a propósito:** (5) la entrega es secuencial y un consumidor
-          que no contesta suma hasta 10 s por aviso a cada vuelta del satélite —falta un
-          presupuesto de tiempo por tanda—; (7) un consumidor sin destino cierra su aviso
-          como `SIN_DESTINO` aunque la causa sea un typo en el nombre de la variable;
-          (9) la entrega es "al menos una vez": dos satélites a la vez entregarían dos
-          veces, cubierto hoy por la deduplicación del consumidor por `idEvento`;
-          (11) `aplicar()` informa `avisoNoEncolado` y ningún llamador lo registra: un
-          aviso que no llega a la cola se pierde sin rastro (tolerable, el consumidor
-          consulta, pero no visible); (12) el paso de avisos del satélite
-          (`baneco-satelite/src/main.ts`) y `fetchComoTransporte` no tienen prueba propia.
+        - **Cerrados el 2026-12-23** (rama `fix/aviso-presupuesto-y-visibilidad`): (5) la
+          entrega de avisos tiene un presupuesto de 30 s por tanda
+          (`PRESUPUESTO_AVISOS_MS`): al agotarse, no se empiezan más y quedan intactos
+          para la pasada siguiente; (7) un destino de aviso sin `CONSUMIDOR_TOKEN_` del
+          mismo consumidor corta el arranque cuando el entorno trae tokens, y el log del
+          satélite nombra a los consumidores cuyos avisos cierran `SIN_DESTINO`; (11)
+          `alNoEncolarAviso` deja en el log de la API y del satélite el aviso que no
+          llegó a la cola; (12) el paso de avisos del satélite está extraído
+          (`baneco-satelite/src/avisos.ts`) y probado, y `fetchComoTransporte` se prueba
+          contra un servidor local (firma, 3xx sin seguir, 5xx).
+        - **Sigue abierto, a la espera de decisión de Andres:** (9) la entrega es "al menos
+          una vez": dos satélites a la vez entregarían dos veces, cubierto hoy por la
+          deduplicación del consumidor por `idEvento`. Reclamar el aviso antes del POST
+          lo evitaría a costa de perder avisos si el proceso cae a mitad; no se cambia
+          sin decisión.
 
 ### En espera (bloqueos externos)
 

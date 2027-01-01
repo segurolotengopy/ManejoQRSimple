@@ -188,6 +188,7 @@ export {
   describirAvisos,
   entregarAvisos,
   LIMITE_AVISOS_POR_PASADA,
+  PRESUPUESTO_AVISOS_MS,
   type DepsAviso,
   type ResumenAvisos,
 } from './casos-uso/avisar.js';

@@ -36,7 +36,7 @@ export const COLECCION_ABONOS_SIN_CONCILIAR = 'abonosSinConciliar';
 const YA_EXISTE = 6;
 
 const marcaDeTiempo = z.custom<Timestamp>((v) => v instanceof Timestamp, {
-  message: 'se esperaba un Timestamp',
+  error: 'se esperaba un Timestamp',
 });
 
 /** Validado con Zod aunque lo escribamos nosotros (regla #11): sobrevive a versiones. */

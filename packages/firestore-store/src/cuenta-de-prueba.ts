@@ -51,7 +51,7 @@ export type MarcaDeCuenta =
 
 export const marcaDoc = z.object({
   cuenta: z.string().min(1),
-  desde: z.custom<Timestamp>((v) => v instanceof Timestamp, { message: 'se esperaba un Timestamp' }),
+  desde: z.custom<Timestamp>((v) => v instanceof Timestamp, { error: 'se esperaba un Timestamp' }),
 });
 
 /** ¿Este valor de `cuentaCobro` es un alias de cuenta válido? Todo lo demás es «sin cuenta». */

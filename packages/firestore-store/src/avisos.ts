@@ -37,7 +37,7 @@ export const COLECCION_AVISOS = 'avisosConsumidor';
 const YA_EXISTE = 6;
 
 const marcaDeTiempo = z.custom<Timestamp>((v) => v instanceof Timestamp, {
-  message: 'se esperaba un Timestamp',
+  error: 'se esperaba un Timestamp',
 });
 
 const avisoDoc = z.object({

@@ -38,7 +38,7 @@ export type ErrorMapeoFirestore = {
 
 /** Firestore devuelve `Timestamp`; el dominio trabaja con `Date`. */
 const marcaDeTiempo = z.custom<Timestamp>((v) => v instanceof Timestamp, {
-  message: 'se esperaba un Timestamp de Firestore',
+  error: 'se esperaba un Timestamp de Firestore',
 });
 
 const qrEmitidoDoc = z.object({
